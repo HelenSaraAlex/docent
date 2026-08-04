@@ -67,6 +67,7 @@ def complete(prompt: str, system: str = "", model: str | None = None,
 
     last: Exception | None = None
     for attempt in range(1, MAX_RETRIES + 1):
+        t0 = time.perf_counter()
         try:
             resp = _client().messages.create(
                 model=mdl,
@@ -84,7 +85,11 @@ def complete(prompt: str, system: str = "", model: str | None = None,
             for k, v in usage.items():
                 TOTALS[k] += v
             TOTALS["calls"] += 1
-            log.info("[llm] model=%s tokens=%d (attempt %d)", mdl, usage["total"], attempt)
+            # Log latency next to the token counts: on a slow demo this one line
+            # tells you instantly whether it's the LLM or your own code.
+            log.info("[llm] model=%s prompt_tokens=%d completion_tokens=%d latency_ms=%d "
+                     "(attempt %d)", mdl, usage["prompt_tokens"], usage["completion_tokens"],
+                     int((time.perf_counter() - t0) * 1000), attempt)
             return text, usage
         except LLMError:
             raise                                   # no key — retrying cannot help
