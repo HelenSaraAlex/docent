@@ -27,3 +27,12 @@ frontend/.vite/
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- visual studio ---
+# .vs/ holds a live file-content index that VS keeps open, so `git add -A` fails
+# with "Permission denied" while the IDE is running. Never track it.
+.vs/
+*.user
+*.suo
+bin/
+obj/

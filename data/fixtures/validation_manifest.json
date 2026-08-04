@@ -1,0 +1,278 @@
+{
+  "id": "bbb222",
+  "title": "Compliance Checklist",
+  "source_format": "pdf",
+  "domain": "compliance-checklist",
+  "created_at": "2026-08-03T09:25:00Z",
+  "checksum": "0c50667490797ec33647dab3320802dbb6f00a73595273ea90ec14adf0d24de0",
+  "manifest_version": 1,
+  "filename": "compliance_checklist.pdf",
+  "relationships": [
+    {
+      "type": "validates",
+      "target_document_id": "aaa111"
+    }
+  ],
+  "sections": [
+    {
+      "id": "",
+      "heading": "1 Customer Due Diligence",
+      "level": 1,
+      "path": "1",
+      "order_index": 0,
+      "children": [],
+      "units": [
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "1 Customer Due Diligence",
+          "content": "All cross-border payments above 10,000 EUR must record the beneficiary's full postal address in the payment record.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "1 Customer Due Diligence",
+          "content": "The originator's full legal name, account number and registered address must be included on every cross-border transfer.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "1 Customer Due Diligence",
+          "content": "Staff involved in payment operations must complete anti-money-laundering training at least once every twelve months.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        }
+      ]
+    },
+    {
+      "id": "",
+      "heading": "2 Screening Controls",
+      "level": 1,
+      "path": "2",
+      "order_index": 0,
+      "children": [],
+      "units": [
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "2 Screening Controls",
+          "content": "Every payment instruction must be screened against the applicable sanctions lists before the payment is released.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "2 Screening Controls",
+          "content": "Sanctions screening must be repeated whenever beneficiary details are amended after initial screening.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "2 Screening Controls",
+          "content": "An open screening alert must be cleared by a person independent of the payment initiator before release.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        }
+      ]
+    },
+    {
+      "id": "",
+      "heading": "3 Authorisation Controls",
+      "level": 1,
+      "path": "3",
+      "order_index": 0,
+      "children": [],
+      "units": [
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "3 Authorisation Controls",
+          "content": "Payments valued above 50,000 EUR must be authorised by a second approver who did not initiate the payment.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "3 Authorisation Controls",
+          "content": "Every payment must carry a unique end-to-end reference that is preserved through the payment chain.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        }
+      ]
+    },
+    {
+      "id": "",
+      "heading": "4 Records and Reporting",
+      "level": 1,
+      "path": "4",
+      "order_index": 0,
+      "children": [],
+      "units": [
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "4 Records and Reporting",
+          "content": "Transaction records must be retained for a minimum of five years from the value date.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "4 Records and Reporting",
+          "content": "An immutable audit trail must be maintained for every payment instruction and every decision taken on it.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "4 Records and Reporting",
+          "content": "Payment cut-off times must be published to customers in advance of any change.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        }
+      ]
+    },
+    {
+      "id": "",
+      "heading": "5 Customer Outcomes",
+      "level": 1,
+      "path": "5",
+      "order_index": 0,
+      "children": [],
+      "units": [
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "5 Customer Outcomes",
+          "content": "Payments rejected by the beneficiary bank must be returned to the originating account within two business days.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "5 Customer Outcomes",
+          "content": "Data subject access requests relating to payment records must be answered within thirty calendar days.",
+          "block_kind": "paragraph",
+          "content_type": "ValidationRule",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": null
+        }
+      ]
+    }
+  ],
+  "stats": {},
+  "provider": {}
+}

@@ -1,0 +1,817 @@
+{
+  "id": "fixsample001",
+  "title": "Swift Mt103 Message Specification",
+  "source_format": "pdf",
+  "domain": "swift-mt103",
+  "created_at": "2026-08-03T09:15:00Z",
+  "checksum": "a3bae5fd5fefc4195b03df2342ab39321f91d04598dffed5694833291bea8b74",
+  "manifest_version": 1,
+  "filename": "swift_mt103_message_specification.pdf",
+  "relationships": [],
+  "sections": [
+    {
+      "id": "",
+      "heading": "1 Introduction",
+      "level": 1,
+      "path": "1",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "1.1 Purpose",
+          "level": 2,
+          "path": "1 > 1.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "1.1 Purpose",
+              "content": "This document specifies the construction, validation and processing of the MT103 Single Customer Credit Transfer message as used for cross-border customer payments. It is intended for payment operations staff and for developers building message generation or validation software.",
+              "block_kind": "paragraph",
+              "content_type": "Overview",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 1
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "1.2 Scope",
+          "level": 2,
+          "path": "1 > 1.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "1.2 Scope",
+              "content": "The rules in this document apply to MT103 and MT103 STP messages exchanged over the network. Domestic clearing formats, MT202 cover payments and any bilateral message variants agreed outside the network rulebook are out of scope.",
+              "block_kind": "paragraph",
+              "content_type": "Overview",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 1
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "2 Terminology",
+      "level": 1,
+      "path": "2",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "2.1 Key terms",
+          "level": 2,
+          "path": "2 > 2.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.1 Key terms",
+              "content": "MT103 means a Single Customer Credit Transfer: an instruction to move funds from an ordering customer to a beneficiary customer, where at least one of the parties is a non-financial institution.",
+              "block_kind": "paragraph",
+              "content_type": "Definition",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 2
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.1 Key terms",
+              "content": "Ordering Customer means the party whose account is debited to fund the transfer. The ordering customer is identified in field 50a and is not necessarily the sender of the message.",
+              "block_kind": "paragraph",
+              "content_type": "Definition",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 2
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.1 Key terms",
+              "content": "Beneficiary Customer means the party to be credited with the transferred funds, identified in field 59a. The beneficiary customer is always the final party in the payment chain.",
+              "block_kind": "paragraph",
+              "content_type": "Definition",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 2
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.1 Key terms",
+              "content": "Straight Through Processing (STP) refers to a message that can be processed by the receiver without manual intervention because it satisfies the stricter formatting constraints of the MT103 STP variant.",
+              "block_kind": "paragraph",
+              "content_type": "Definition",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 2
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.1 Key terms",
+              "content": "Value Date means the date on which the funds are to be made available to the beneficiary, expressed as YYMMDD in field 32A.",
+              "block_kind": "paragraph",
+              "content_type": "Definition",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 3
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "3 Message Structure",
+      "level": 1,
+      "path": "3",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "3.1 Block overview",
+          "level": 2,
+          "path": "3 > 3.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.1 Block overview",
+              "content": "An MT103 consists of five blocks: block 1 basic header, block 2 application header, block 3 user header (optional), block 4 text containing the payment fields, and block 5 trailer. All payment content described in this section lives in block 4.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 4
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.1 Block overview",
+              "content": "Block 4 field order is fixed. Fields appear in ascending tag order: 20, 13C, 23B, 23E, 26T, 32A, 33B, 36, 50a, 51A, 52a, 53a, 54a, 55a, 56a, 57a, 59a, 70, 71A, 71F, 71G, 72, 77B.",
+              "block_kind": "table",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.2 Field 20 Sender's Reference",
+          "level": 2,
+          "path": "3 > 3.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.2 Field 20 Sender's Reference",
+              "content": "Field 20 Sender's Reference. Format: 16x. Mandatory. Contains the reference assigned by the sender to unambiguously identify the message.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 5
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.2 Field 20 Sender's Reference",
+              "content": "Field 20 must not start or end with a slash '/' and must not contain two consecutive slashes '//'. Messages breaching this are rejected with error code T26.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 5
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.3 Field 23B Bank Operation Code",
+          "level": 2,
+          "path": "3 > 3.3",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.3 Field 23B Bank Operation Code",
+              "content": "Field 23B Bank Operation Code. Format: 4!c. Mandatory. Permitted codes are CRED, CRTS, SPAY, SSTD and SPRI.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 6
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.3 Field 23B Bank Operation Code",
+              "content": "If field 23B contains SPRI, field 23E may only contain SDVA, TELB, PHOB or INTC. Any other code word in 23E must be rejected.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 6
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.3 Field 23B Bank Operation Code",
+              "content": "Example: :23B:CRED indicates a normal credit transfer with no special handling instructions.",
+              "block_kind": "paragraph",
+              "content_type": "Example",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 6
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.4 Field 32A Value Date, Currency, Amount",
+          "level": 2,
+          "path": "3 > 3.4",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.4 Field 32A Value Date, Currency, Amount",
+              "content": "Field 32A Value Date/Currency/Interbank Settled Amount. Format: 6!n3!a15d. Mandatory. The subfields are value date YYMMDD, ISO 4217 currency code, and amount.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 7
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.4 Field 32A Value Date, Currency, Amount",
+              "content": "The value date in field 32A must be a valid banking day for the currency concerned. The integer part of the amount must contain at least one digit and the decimal comma is mandatory. The number of digits after the comma must not exceed the maximum allowed for the currency.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 7
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.4 Field 32A Value Date, Currency, Amount",
+              "content": "Example: :32A:260815EUR1234,56 settles EUR 1,234.56 with a value date of 15 August 2026.",
+              "block_kind": "paragraph",
+              "content_type": "Example",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 7
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.4 Field 32A Value Date, Currency, Amount",
+              "content": "Warning: a decimal point instead of a decimal comma in field 32A is the single most common cause of rejection with error code T40. Always use a comma.",
+              "block_kind": "paragraph",
+              "content_type": "Warning",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 7
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.5 Field 50a Ordering Customer",
+          "level": 2,
+          "path": "3 > 3.5",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.5 Field 50a Ordering Customer",
+              "content": "Field 50a Ordering Customer. Options A, F and K. Mandatory. Option F carries structured party identification and is required for STP messages.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 8
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.5 Field 50a Ordering Customer",
+              "content": "Where option F is used, the ordering customer's name and structured address must be present. An account number alone is not sufficient identification.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 8
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.6 Field 59a Beneficiary Customer",
+          "level": 2,
+          "path": "3 > 3.6",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.6 Field 59a Beneficiary Customer",
+              "content": "Field 59a Beneficiary Customer. Options A and no-letter. Mandatory. Contains the account number and name of the party to be credited.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 9
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.6 Field 59a Beneficiary Customer",
+              "content": "The beneficiary account number in field 59a is mandatory for all payments in scope of this document. Messages omitting it must be rejected rather than repaired.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 9
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.7 Field 71A Details of Charges",
+          "level": 2,
+          "path": "3 > 3.7",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.7 Field 71A Details of Charges",
+              "content": "Field 71A Details of Charges. Format: 3!a. Mandatory. Permitted values are BEN, OUR and SHA, indicating which party bears the transaction charges.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 10
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.7 Field 71A Details of Charges",
+              "content": "Example: :71A:SHA means the ordering customer pays their own bank's charges and the beneficiary bears all other charges.",
+              "block_kind": "paragraph",
+              "content_type": "Example",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 10
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "4 Validation Rules",
+      "level": 1,
+      "path": "4",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "4.1 Network validated rules",
+          "level": 2,
+          "path": "4 > 4.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.1 Network validated rules",
+              "content": "If field 33B is present and the currency codes in fields 32A and 33B differ, field 36 must be present. If the currency codes are the same, field 36 must not be present.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 11
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.1 Network validated rules",
+              "content": "Field 33B is mandatory when both the sender and the receiver are located in a country within the European Economic Area. It is optional otherwise.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 11
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.1 Network validated rules",
+              "content": "If field 71A contains OUR, field 71F must not be present and field 71G is optional. If 71A contains SHA, field 71G must not be present.",
+              "block_kind": "paragraph",
+              "content_type": "ValidationRule",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 11
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "4.2 Exceptions",
+          "level": 2,
+          "path": "4 > 4.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.2 Exceptions",
+              "content": "The structured address requirement in field 50a option F does not apply to messages exchanged between two branches of the same institution under a bilateral agreement registered with the network operator.",
+              "block_kind": "paragraph",
+              "content_type": "Exception",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 12
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.2 Exceptions",
+              "content": "Where the beneficiary is a financial institution acting for its own account, the beneficiary account requirement in section 3.6 is waived and an MT202 must be used instead.",
+              "block_kind": "paragraph",
+              "content_type": "Exception",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 12
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "5 Processing",
+      "level": 1,
+      "path": "5",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "5.1 STP processing",
+          "level": 2,
+          "path": "5 > 5.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "5.1 STP processing",
+              "content": "To process an inbound MT103 STP message: 1. Validate block 4 field presence and order. 2. Apply the network validated rules in section 4.1. 3. Screen the ordering and beneficiary parties against sanctions lists. 4. Post the debit and credit with the value date from field 32A. 5. Release the confirmation to the ordering institution.",
+              "block_kind": "list_item",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 13
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "5.2 Repair procedure",
+          "level": 2,
+          "path": "5 > 5.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "5.2 Repair procedure",
+              "content": "When a message fails validation but is repairable: 1. Route it to the repair queue. 2. Record the failing field and error code. 3. Obtain the corrected value from the sender by authenticated means. 4. Re-run validation from step 1 of section 5.1. 5. Never amend field 32A without a new instruction from the sender.",
+              "block_kind": "list_item",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 14
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "6 Common Errors",
+      "level": 1,
+      "path": "6",
+      "order_index": 0,
+      "children": [],
+      "units": [
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "6 Common Errors",
+          "content": "Warning: populating field 59a with a name only, omitting the account number, will cause the payment to be returned by most receiving institutions and may incur a return fee.",
+          "block_kind": "paragraph",
+          "content_type": "Warning",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": 15
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "6 Common Errors",
+          "content": "Caution: reusing a sender's reference from field 20 within the same business day makes duplicate detection unreliable and can result in a double credit.",
+          "block_kind": "paragraph",
+          "content_type": "Warning",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": 15
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "6 Common Errors",
+          "content": "Note: truncating the beneficiary name to fit 35 characters per line is acceptable, but dropping the second line entirely is a common cause of sanctions screening false negatives.",
+          "block_kind": "paragraph",
+          "content_type": "Warning",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": 15
+        }
+      ]
+    },
+    {
+      "id": "",
+      "heading": "7 Frequently Asked Questions",
+      "level": 1,
+      "path": "7",
+      "order_index": 0,
+      "children": [],
+      "units": [
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "7 Frequently Asked Questions",
+          "content": "Q: Can field 23E be used more than once in a single MT103? A: Yes. Field 23E is repetitive up to a maximum of three occurrences, and each occurrence must carry a different code word.",
+          "block_kind": "paragraph",
+          "content_type": "FAQ",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": 16
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "7 Frequently Asked Questions",
+          "content": "Q: What happens if the value date in field 32A falls on a currency holiday? A: The receiving institution applies the next available banking day and is not required to notify the sender.",
+          "block_kind": "paragraph",
+          "content_type": "FAQ",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": 16
+        },
+        {
+          "id": "",
+          "document_id": "",
+          "section_id": "",
+          "section_path": "",
+          "heading": "7 Frequently Asked Questions",
+          "content": "Q: Is field 70 remittance information screened? A: Field 70 is unstructured and is screened for sanctioned names and terms, so free-text references to restricted parties will stop the payment.",
+          "block_kind": "paragraph",
+          "content_type": "FAQ",
+          "summary": "",
+          "keywords": [],
+          "order_index": 0,
+          "token_count": 0,
+          "content_hash": "",
+          "page": 16
+        }
+      ]
+    }
+  ],
+  "stats": {},
+  "provider": {}
+}

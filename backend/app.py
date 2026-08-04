@@ -7,6 +7,7 @@ another member's demo path. Check GET /api/health to see what actually mounted.
 """
 import importlib
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,7 +15,23 @@ from fastapi.middleware.cors import CORSMiddleware
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-app = FastAPI(title="Semantic Knowledge Engine")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Warm the embedding model here (3-8s, ~90MB) so the first user request isn't
+    # the one that pays for it. Tolerant: if torch or the model is missing, the API
+    # still comes up and only the embedding paths fail.
+    try:
+        from embeddings.base import get_provider
+
+        p = get_provider()
+        logging.info("embedding provider ready: %s dim=%d", p.name, p.dim)
+    except Exception as e:      # noqa: BLE001
+        logging.warning("embedding provider not ready: %s: %s", type(e).__name__, e)
+    yield
+
+
+app = FastAPI(title="Semantic Knowledge Engine", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 MOUNTED: list[str] = []

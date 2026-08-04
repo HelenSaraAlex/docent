@@ -1,0 +1,481 @@
+{
+  "id": "aaa111",
+  "title": "Payments Policy V3",
+  "source_format": "pdf",
+  "domain": "payments-policy",
+  "created_at": "2026-08-03T09:20:00Z",
+  "checksum": "0c25fea478b680b66172050a3d9a60b8943652970426c704b91e52eca9477e0d",
+  "manifest_version": 1,
+  "filename": "payments_policy_v3.pdf",
+  "relationships": [],
+  "sections": [
+    {
+      "id": "",
+      "heading": "1 Scope and Applicability",
+      "level": 1,
+      "path": "1",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "1.1 Covered payment types",
+          "level": 2,
+          "path": "1 > 1.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "1.1 Covered payment types",
+              "content": "This policy applies to all outbound customer payments initiated by the bank, including cross-border wire transfers, SEPA credit transfers and internal book transfers between customer accounts.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 1
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "1.2 Excluded transactions",
+          "level": 2,
+          "path": "1 > 1.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "1.2 Excluded transactions",
+              "content": "This policy does not apply to interbank liquidity movements, nostro rebalancing, or securities settlement instructions, which are governed by the Treasury Operations Policy.",
+              "block_kind": "paragraph",
+              "content_type": "Exception",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 1
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "2 Payment Initiation",
+      "level": 1,
+      "path": "2",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "2.1 Channels",
+          "level": 2,
+          "path": "2 > 2.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.1 Channels",
+              "content": "Payments may be initiated through the corporate online banking portal, an authorised host-to-host file transfer, or by written instruction received at a branch. Telephone instructions are not an accepted initiation channel.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 2
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "2.2 Initiation steps",
+          "level": 2,
+          "path": "2 > 2.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.2 Initiation steps",
+              "content": "To initiate a payment: 1. Capture the originator and beneficiary details. 2. Validate the account format and currency. 3. Confirm available balance or facility. 4. Submit for screening. 5. Submit for approval where a threshold applies.",
+              "block_kind": "list_item",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 2
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "2.3 Cut-off times",
+          "level": 2,
+          "path": "2 > 2.3",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "2.3 Cut-off times",
+              "content": "Same-day value cut-off times are 15:00 local time for EUR and GBP payments and 13:00 local time for USD payments. Instructions received after cut-off are given the next business day as value date.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 3
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "3 Data Requirements",
+      "level": 1,
+      "path": "3",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "3.1 Originator data",
+          "level": 2,
+          "path": "3 > 3.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.1 Originator data",
+              "content": "Every payment instruction must carry the originator's full legal name, account number and registered address. For cross-border payments the originator's country code is additionally required.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.2 Beneficiary data",
+          "level": 2,
+          "path": "3 > 3.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.2 Beneficiary data",
+              "content": "Beneficiary name and account number are mandatory on every payment instruction. Where the beneficiary bank cannot be identified from the account number, a BIC must also be supplied.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 4
+            },
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.2 Beneficiary data",
+              "content": "Beneficiary address is captured where the customer supplies it but is not a mandatory field in the payment initiation form.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "3.3 Remittance information",
+          "level": 2,
+          "path": "3 > 3.3",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "3.3 Remittance information",
+              "content": "Each payment is assigned a unique end-to-end reference at initiation. The reference is carried unchanged through the payment chain and is reported back to the customer on confirmation.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 5
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "4 Screening and Approval",
+      "level": 1,
+      "path": "4",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "4.1 Sanctions screening",
+          "level": 2,
+          "path": "4 > 4.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.1 Sanctions screening",
+              "content": "All payment instructions are screened against the applicable sanctions lists before release. Screening covers originator, beneficiary, both institutions and the unstructured remittance text. A payment may not be released while a screening alert is open.",
+              "block_kind": "paragraph",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 6
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "4.2 Dual authorization",
+          "level": 2,
+          "path": "4 > 4.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.2 Dual authorization",
+              "content": "Payments with a value above EUR 50,000 or equivalent require approval by a second authorised user who was not involved in initiation. The approval is recorded against the payment record with user id and timestamp.",
+              "block_kind": "paragraph",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 6
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "4.3 Escalation",
+          "level": 2,
+          "path": "4 > 4.3",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "4.3 Escalation",
+              "content": "Where a screening alert cannot be cleared by the operations team within two hours, the payment is escalated to the Financial Crime team, who decide whether to release, reject or report it.",
+              "block_kind": "paragraph",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 7
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "5 Records and Retention",
+      "level": 1,
+      "path": "5",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "5.1 Transaction records",
+          "level": 2,
+          "path": "5 > 5.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "5.1 Transaction records",
+              "content": "Payment records, including the original instruction and all screening decisions, are retained for seven years from the value date.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 8
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "5.2 Audit trail",
+          "level": 2,
+          "path": "5 > 5.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "5.2 Audit trail",
+              "content": "Every state change on a payment \u2014 capture, amendment, screening decision, approval, release, return \u2014 is written to an append-only audit log that cannot be modified or deleted by operational users.",
+              "block_kind": "paragraph",
+              "content_type": "Specification",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 8
+            }
+          ]
+        }
+      ],
+      "units": []
+    },
+    {
+      "id": "",
+      "heading": "6 Exception Handling",
+      "level": 1,
+      "path": "6",
+      "order_index": 0,
+      "children": [
+        {
+          "id": "",
+          "heading": "6.1 Repair queue",
+          "level": 2,
+          "path": "6 > 6.1",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "6.1 Repair queue",
+              "content": "Payments failing format validation are placed in the repair queue. An operator corrects the failing field and resubmits the instruction, which then re-enters the standard flow at the validation step.",
+              "block_kind": "paragraph",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 9
+            }
+          ]
+        },
+        {
+          "id": "",
+          "heading": "6.2 Returns and cancellations",
+          "level": 2,
+          "path": "6 > 6.2",
+          "order_index": 0,
+          "children": [],
+          "units": [
+            {
+              "id": "",
+              "document_id": "",
+              "section_id": "",
+              "section_path": "",
+              "heading": "6.2 Returns and cancellations",
+              "content": "Where a payment is rejected by the beneficiary bank, the funds are returned to the originating account without undue delay and the customer is notified through their initiation channel.",
+              "block_kind": "paragraph",
+              "content_type": "Procedure",
+              "summary": "",
+              "keywords": [],
+              "order_index": 0,
+              "token_count": 0,
+              "content_hash": "",
+              "page": 9
+            }
+          ]
+        }
+      ],
+      "units": []
+    }
+  ],
+  "stats": {},
+  "provider": {}
+}

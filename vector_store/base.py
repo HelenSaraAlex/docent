@@ -1,5 +1,7 @@
-"""FROZEN protocol — vector store (contract §6). Owner: M2. STUB."""
+"""FROZEN protocol — vector store (contract §6). Owner: M2."""
 from __future__ import annotations
+
+from functools import lru_cache
 from typing import Protocol, TypedDict
 
 from pydantic import BaseModel
@@ -11,7 +13,7 @@ class Hit(BaseModel):
     unit_id: str
     content: str
     metadata: dict
-    score: float        # similarity, higher = better. NOT distance.
+    score: float        # SIMILARITY, higher = better. Never a raw distance.
 
 
 DocMeta = TypedDict("DocMeta", {"title": str, "domain": str, "source_format": str})
@@ -30,5 +32,9 @@ class VectorStore(Protocol):
     def list_unit_ids(self, document_id: str) -> list[str]: ...
 
 
+@lru_cache(maxsize=1)
 def get_store() -> VectorStore:
-    raise NotImplementedError("M2: vector_store/base.get_store")
+    """Cached singleton. Chroma's PersistentClient is cheap but not free."""
+    from vector_store.chroma_store import ChromaStore
+
+    return ChromaStore()
