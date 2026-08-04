@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "routers": [
+    "/api/documents",
+    "/api/health",
+    "/api/query",
+    "/api/registry/skills",
+    "/api/validate"
+  ],
+  "mounted": [
+    "documents",
+    "query",
+    "validation",
+    "skills",
+    "registry"
+  ],
+  "failed": {}
+}
