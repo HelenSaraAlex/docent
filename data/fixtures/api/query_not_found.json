@@ -1,0 +1,18 @@
+{
+  "answer": "Not found in the provided document.",
+  "citations": [],
+  "retrieved_sections": [],
+  "token_usage": {
+    "embedding_tokens": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total": 0
+  },
+  "timing_ms": {
+    "embed": 29,
+    "search": 11,
+    "rerank": 0,
+    "generate": 0,
+    "total": 41
+  }
+}

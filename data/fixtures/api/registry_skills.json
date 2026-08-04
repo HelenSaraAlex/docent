@@ -1,0 +1,62 @@
+[
+  {
+    "name": "swift-mt103",
+    "type": "knowledge",
+    "domain": "swift-mt103",
+    "description": "SWIFT MT103 message construction and validation rules.",
+    "source_document": "fixsample001",
+    "source_checksum": "a3bae5fd5fefc4195b03df2342ab39321f91d04598dffed5694833291bea8b74",
+    "stale": false,
+    "tags": [
+      "swift",
+      "payments",
+      "iso20022"
+    ],
+    "concept_count": 57,
+    "created_at": "2026-08-04T10:22:10Z",
+    "version": 1
+  },
+  {
+    "name": "payments-policy",
+    "type": "knowledge",
+    "domain": "payments-policy",
+    "description": "Internal payments policy: initiation, screening, approval and retention.",
+    "source_document": "aaa111",
+    "source_checksum": "0000deadbeef0000",
+    "stale": true,
+    "tags": [
+      "policy",
+      "payments",
+      "controls"
+    ],
+    "concept_count": 34,
+    "created_at": "2026-08-04T09:48:03Z",
+    "version": 2
+  },
+  {
+    "name": "change-impact-analysis",
+    "type": "capability",
+    "domain": "workflows",
+    "description": "Given two versions of a knowledge base, find what changed and which downstream documents are affected.",
+    "source_document": "",
+    "source_checksum": "",
+    "stale": false,
+    "tags": [
+      "workflow",
+      "impact",
+      "diff"
+    ],
+    "concept_count": 9,
+    "created_at": "2026-08-04T12:05:00Z",
+    "version": 1,
+    "requires_tools": [
+      "compress_document",
+      "query_document",
+      "validate_document",
+      "generate_skill"
+    ],
+    "operates_on": [
+      "any two registered knowledge bases"
+    ]
+  }
+]

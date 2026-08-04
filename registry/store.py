@@ -1,21 +1,147 @@
-"""Read/write registry/skills/<domain>/{SKILL.md, metadata.json} — owner: M1 (Day 2). STUB.
+"""Read/write registry/skills/<domain>/{SKILL.md, metadata.json} — owner: M1 (Day 2).
 
 Folder convention encodes skill type (design doc §9.3):
   skills/<domain>/            knowledge skills (auto-generated from a document)
   skills/workflows/<name>/    capability skills (procedures over the MCP tools)
+
+Pure filesystem IO: no LLM calls, no staleness logic (that is read-time and lives in
+`registry_service`, contract §8.4). The registry is git-tracked on purpose — a published
+skill is an artifact of the build, not runtime data under `data/`.
 """
 from __future__ import annotations
 
+import json
+import logging
+import re
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+SKILLS_ROOT = Path(__file__).with_name("skills")
+WORKFLOWS_DIRNAME = "workflows"
+SKILL_FILE = "SKILL.md"
+META_FILE = "metadata.json"
+
+_SLUG_STRIP = re.compile(r"[^a-z0-9-]+")
+_SLUG_DASHES = re.compile(r"-{2,}")
+
+
+def slugify(name: str) -> str:
+    """`SWIFT MT103 (2026)` -> `swift-mt103-2026`. Raises on anything path-traversal-ish."""
+    raw = (name or "").strip()
+    if not raw:
+        raise ValueError("domain must not be empty")
+    if ".." in raw or "/" in raw or "\\" in raw:
+        raise ValueError(f"illegal domain name: {name!r}")
+    slug = _SLUG_DASHES.sub("-", _SLUG_STRIP.sub("-", raw.lower())).strip("-")
+    if not slug:
+        raise ValueError(f"domain has no usable characters: {name!r}")
+    return slug
+
+
+def skill_dir(domain: str, kind: str = "knowledge") -> Path:
+    slug = slugify(domain)
+    return (SKILLS_ROOT / WORKFLOWS_DIRNAME / slug) if kind == "capability" \
+        else (SKILLS_ROOT / slug)
+
 
 def write_skill(domain: str, skill_md: str, metadata: dict) -> str:
-    """-> path written"""
-    raise NotImplementedError("M1: registry/store.write_skill")
+    """Write SKILL.md + metadata.json; bump `version` if the folder already exists. -> path."""
+    kind = "capability" if metadata.get("type") == "capability" else "knowledge"
+    dest = skill_dir(domain, kind)
+    previous = _read_json(dest / META_FILE)
+    if previous:
+        metadata["version"] = int(previous.get("version", 1)) + 1
+    metadata.setdefault("version", 1)
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / SKILL_FILE).write_text(skill_md if skill_md.endswith("\n") else skill_md + "\n",
+                                  encoding="utf-8")
+    (dest / META_FILE).write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n",
+                                 encoding="utf-8")
+    rel = dest.relative_to(SKILLS_ROOT.parent.parent) if SKILLS_ROOT.parent.parent in dest.parents \
+        else dest
+    log.info("[registry] published %s v%s -> %s", metadata.get("name", domain),
+             metadata["version"], rel)
+    return str(rel).replace("\\", "/")
 
 
 def read_skill(domain: str) -> dict:
-    """-> {skill_md, metadata}"""
-    raise NotImplementedError("M1: registry/store.read_skill")
+    """-> {skill_md, metadata}. Raises FileNotFoundError if the skill is not published."""
+    for kind in ("knowledge", "capability"):
+        d = skill_dir(domain, kind)
+        if (d / SKILL_FILE).exists():
+            return {"skill_md": (d / SKILL_FILE).read_text(encoding="utf-8"),
+                    "metadata": _read_json(d / META_FILE) or _synthetic_metadata(d, kind)}
+    raise FileNotFoundError(f"no published skill for domain={domain!r}")
 
 
 def list_metadata() -> list[dict]:
-    raise NotImplementedError("M1: registry/store.list_metadata")
+    """Every published skill's metadata.json, knowledge skills first, then capabilities."""
+    out: list[dict] = []
+    if not SKILLS_ROOT.exists():
+        return out
+    for d in sorted(SKILLS_ROOT.iterdir()):
+        if d.is_dir() and d.name != WORKFLOWS_DIRNAME:
+            meta = _load_dir(d, "knowledge")
+            if meta:
+                out.append(meta)
+    wf = SKILLS_ROOT / WORKFLOWS_DIRNAME
+    if wf.exists():
+        for d in sorted(wf.iterdir()):
+            if d.is_dir():
+                meta = _load_dir(d, "capability")
+                if meta:
+                    out.append(meta)
+    return out
+
+
+def exists(domain: str) -> bool:
+    return any((skill_dir(domain, k) / SKILL_FILE).exists() for k in ("knowledge", "capability"))
+
+
+def delete_skill(domain: str) -> bool:
+    for kind in ("knowledge", "capability"):
+        d = skill_dir(domain, kind)
+        if (d / SKILL_FILE).exists():
+            for f in (d / SKILL_FILE, d / META_FILE):
+                f.unlink(missing_ok=True)
+            try:
+                d.rmdir()
+            except OSError:         # not empty — leave whatever else is in there
+                pass
+            return True
+    return False
+
+
+# Aliases matching the names used in the M1 plan prose (store.write / store.list_all).
+write = write_skill
+read = read_skill
+list_all = list_metadata
+
+
+# --------------------------------------------------------------------------- #
+def _load_dir(d: Path, kind: str) -> dict | None:
+    if not (d / SKILL_FILE).exists():
+        return None
+    meta = _read_json(d / META_FILE) or _synthetic_metadata(d, kind)
+    meta.setdefault("name", d.name)
+    meta.setdefault("domain", d.name)
+    meta.setdefault("type", kind)
+    return meta
+
+
+def _read_json(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception as e:      # noqa: BLE001 — one corrupt file must not blank the registry
+        log.warning("[registry] unreadable %s: %s", path, e)
+        return None
+
+
+def _synthetic_metadata(d: Path, kind: str) -> dict:
+    """A hand-dropped SKILL.md with no metadata.json still shows up in the grid."""
+    return {"name": d.name, "domain": d.name, "type": kind, "description": "",
+            "tags": [], "version": 1, "created_at": ""}

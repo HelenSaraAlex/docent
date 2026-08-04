@@ -1,0 +1,106 @@
+{
+  "answer": "Field 32A is mandatory in every MT103 and carries three subfields in a fixed order: value date (6!n, YYMMDD), currency (3!a, an ISO 4217 code) and interbank settled amount (15d) [2]. The value date must be a valid banking day for the currency concerned, the integer part of the amount may not be empty, and the decimal separator must be a comma [1]. Using a decimal point instead of a comma is the single most common cause of rejection at the receiving institution [3]. A compliant value looks like `:32A:260815EUR1234,56` [4].",
+  "citations": [
+    {
+      "unit_id": "c6544d8382eef647",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "ValidationRule",
+      "snippet": "The value date in field 32A must be a valid banking day for the currency concerned. The integer part of the amount must contain at least one digit and the decimal comma is mandator…",
+      "score": 0.91,
+      "page": 7
+    },
+    {
+      "unit_id": "b3d52e0dea9abf9c",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "Specification",
+      "snippet": "Field 32A Value Date/Currency/Interbank Settled Amount. Format: 6!n3!a15d. Mandatory. The subfields are value date YYMMDD, ISO 4217 currency code, and amount.",
+      "score": 0.87,
+      "page": 6
+    },
+    {
+      "unit_id": "e03765ddb77c086f",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "Warning",
+      "snippet": "Warning: a decimal point instead of a decimal comma in field 32A is the single most common cause of rejection with error code T40. Always use a comma.",
+      "score": 0.74,
+      "page": 7
+    },
+    {
+      "unit_id": "b80045b62f4f8466",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "Example",
+      "snippet": "Example: :32A:260815EUR1234,56 settles EUR 1,234.56 with a value date of 15 August 2026.",
+      "score": 0.68,
+      "page": 7
+    }
+  ],
+  "retrieved_sections": [
+    {
+      "unit_id": "c6544d8382eef647",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "ValidationRule",
+      "summary": "The 32A value date must be a valid banking day and the amount must use a decimal comma.",
+      "content": "The value date in field 32A must be a valid banking day for the currency concerned. The integer part of the amount must contain at least one digit and the decimal comma is mandatory. The number of digits after the comma must not exceed the maximum allowed for the currency.",
+      "score": 0.91,
+      "page": 7
+    },
+    {
+      "unit_id": "b3d52e0dea9abf9c",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "Specification",
+      "summary": "Field 32A carries value date, currency and interbank settled amount in one fixed-format field.",
+      "content": "Field 32A Value Date/Currency/Interbank Settled Amount. Format: 6!n3!a15d. Mandatory. The subfields are value date YYMMDD, ISO 4217 currency code, and amount.",
+      "score": 0.87,
+      "page": 6
+    },
+    {
+      "unit_id": "e03765ddb77c086f",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "Warning",
+      "summary": "Using a decimal point instead of a comma in field 32A is the most common cause of rejection.",
+      "content": "Warning: a decimal point instead of a decimal comma in field 32A is the single most common cause of rejection with error code T40. Always use a comma.",
+      "score": 0.74,
+      "page": 7
+    },
+    {
+      "unit_id": "b80045b62f4f8466",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "Example",
+      "summary": "A worked example of a compliant field 32A value.",
+      "content": "Example: :32A:260815EUR1234,56 settles EUR 1,234.56 with a value date of 15 August 2026.",
+      "score": 0.68,
+      "page": 7
+    },
+    {
+      "unit_id": "874dd13618a540ef",
+      "section_path": "4 > 4.1",
+      "heading": "4.1 Network validated rules",
+      "content_type": "ValidationRule",
+      "summary": "Field 33B is mandatory for intra-EEA payments even when the currency matches.",
+      "content": "Field 33B is mandatory when both the sender and the receiver are located in a country within the European Economic Area. It is optional otherwise.",
+      "score": 0.61,
+      "page": 10
+    }
+  ],
+  "token_usage": {
+    "embedding_tokens": 18,
+    "prompt_tokens": 2431,
+    "completion_tokens": 190,
+    "total": 2639
+  },
+  "timing_ms": {
+    "embed": 31,
+    "search": 12,
+    "rerank": 140,
+    "generate": 2100,
+    "total": 2283
+  }
+}
