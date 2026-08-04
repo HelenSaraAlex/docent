@@ -1,0 +1,76 @@
+[
+  {
+    "document_id": "9f3c1a2b7e40",
+    "title": "Swift Mt103",
+    "filename": "swift_mt103.pdf",
+    "domain": "swift-mt103",
+    "source_format": "pdf",
+    "unit_count": 148,
+    "section_count": 22,
+    "type_counts": {
+      "ValidationRule": 41,
+      "Specification": 33,
+      "Definition": 22,
+      "Overview": 52
+    },
+    "created_at": "2026-08-03T11:04:02Z",
+    "relationships": []
+  },
+  {
+    "document_id": "fixsample001",
+    "title": "Swift Mt103 Message Specification",
+    "filename": "sample_spec.md",
+    "domain": "swift-mt103",
+    "source_format": "pdf",
+    "unit_count": 37,
+    "section_count": 21,
+    "type_counts": {
+      "Overview": 2,
+      "Definition": 5,
+      "Specification": 8,
+      "ValidationRule": 8,
+      "Example": 3,
+      "Warning": 4,
+      "Exception": 2,
+      "Procedure": 2,
+      "FAQ": 3
+    },
+    "created_at": "2026-08-03T09:15:00Z",
+    "relationships": []
+  },
+  {
+    "document_id": "aaa111",
+    "title": "Payments Policy V3",
+    "filename": "payments_policy_v3.pdf",
+    "domain": "payments-policy",
+    "source_format": "pdf",
+    "unit_count": 16,
+    "section_count": 21,
+    "type_counts": {
+      "Specification": 9,
+      "Exception": 1,
+      "Procedure": 6
+    },
+    "created_at": "2026-08-03T09:20:00Z",
+    "relationships": []
+  },
+  {
+    "document_id": "bbb222",
+    "title": "Compliance Checklist",
+    "filename": "compliance_checklist.pdf",
+    "domain": "compliance-checklist",
+    "source_format": "pdf",
+    "unit_count": 13,
+    "section_count": 5,
+    "type_counts": {
+      "ValidationRule": 13
+    },
+    "created_at": "2026-08-03T09:25:00Z",
+    "relationships": [
+      {
+        "type": "validates",
+        "target_document_id": "aaa111"
+      }
+    ]
+  }
+]
