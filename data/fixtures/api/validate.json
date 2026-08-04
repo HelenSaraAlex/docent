@@ -1,0 +1,272 @@
+{
+  "rules_document_id": "bbb222",
+  "rules_title": "Compliance Checklist",
+  "checked_document_id": "aaa111",
+  "checked_title": "Payments Policy V3",
+  "summary": {
+    "total": 13,
+    "compliant": 6,
+    "violation": 4,
+    "unclear": 3
+  },
+  "notes": [],
+  "rows": [
+    {
+      "rule_unit_id": "18e58f841e38da16",
+      "rule_section_path": "1",
+      "rule_text": "All cross-border payments above 10,000 EUR must record the beneficiary's full postal address in the payment record.",
+      "status": "violation",
+      "severity": "high",
+      "explanation": "The policy makes beneficiary name and account number mandatory but states beneficiary address is \"not a mandatory field in the payment initiation screens\", so the 10,000 EUR address requirement is not met.",
+      "evidence_citations": [
+        {
+          "unit_id": "41669f04d231aaa0",
+          "section_path": "3 > 3.2",
+          "heading": "3.2 Beneficiary data",
+          "snippet": "Beneficiary address is captured where the customer supplies it but is not a mandatory field in the payment initiation form.",
+          "score": 0.88
+        },
+        {
+          "unit_id": "37d91a93977a4cea",
+          "section_path": "3 > 3.2",
+          "heading": "3.2 Beneficiary data",
+          "snippet": "Beneficiary name and account number are mandatory on every payment instruction. Where the beneficiary bank cannot be identified from the account number, a BIC must also b…",
+          "score": 0.79
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "b65695db088dae74",
+      "rule_section_path": "2",
+      "rule_text": "Sanctions screening must be repeated whenever beneficiary details are amended after initial screening.",
+      "status": "violation",
+      "severity": "high",
+      "explanation": "The policy screens \"before release\" and lists amendment as an auditable state change, but nothing requires re-screening after beneficiary details are amended.",
+      "evidence_citations": [
+        {
+          "unit_id": "d6f326e8ef9719c1",
+          "section_path": "4 > 4.1",
+          "heading": "4.1 Sanctions screening",
+          "snippet": "All payment instructions are screened against the applicable sanctions lists before release. Screening covers originator, beneficiary, both institutions and the unstructu…",
+          "score": 0.72
+        },
+        {
+          "unit_id": "71e110c5a20744db",
+          "section_path": "5 > 5.2",
+          "heading": "5.2 Audit trail",
+          "snippet": "Every state change on a payment — capture, amendment, screening decision, approval, release, return — is written to an append-only audit log that cannot be modified or de…",
+          "score": 0.64
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "c0ab2bfdef02a9e3",
+      "rule_section_path": "5",
+      "rule_text": "Payments rejected by the beneficiary bank must be returned to the originating account within two business days.",
+      "status": "violation",
+      "severity": "high",
+      "explanation": "The policy returns rejected funds \"without deduction of fees\" but sets no two-business-day deadline, so the timing requirement is unmet.",
+      "evidence_citations": [
+        {
+          "unit_id": "e417c675ea1eb557",
+          "section_path": "6 > 6.2",
+          "heading": "6.2 Returns and cancellations",
+          "snippet": "Where a payment is rejected by the beneficiary bank, the funds are returned to the originating account without undue delay and the customer is notified through their init…",
+          "score": 0.85
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "95566ba20006a306",
+      "rule_section_path": "5",
+      "rule_text": "Data subject access requests relating to payment records must be answered within thirty calendar days.",
+      "status": "violation",
+      "severity": "medium",
+      "explanation": "The policy addresses record retention and audit trails but never mentions data subject access requests or a thirty-day response window.",
+      "evidence_citations": [
+        {
+          "unit_id": "bf1f038c435de05d",
+          "section_path": "5 > 5.1",
+          "heading": "5.1 Transaction records",
+          "snippet": "Payment records, including the original instruction and all screening decisions, are retained for seven years from the value date.",
+          "score": 0.52
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "390d6fcd245ce24a",
+      "rule_section_path": "2",
+      "rule_text": "An open screening alert must be cleared by a person independent of the payment initiator before release.",
+      "status": "unclear",
+      "severity": "medium",
+      "explanation": "Escalation of uncleared alerts goes to the financial crime team after two hours, but the excerpts do not say whether the person clearing an alert must be independent of the initiator.",
+      "evidence_citations": [
+        {
+          "unit_id": "bfaef0ff8411c8b5",
+          "section_path": "4 > 4.3",
+          "heading": "4.3 Escalation",
+          "snippet": "Where a screening alert cannot be cleared by the operations team within two hours, the payment is escalated to the Financial Crime team, who decide whether to release, re…",
+          "score": 0.75
+        },
+        {
+          "unit_id": "d6f326e8ef9719c1",
+          "section_path": "4 > 4.1",
+          "heading": "4.1 Sanctions screening",
+          "snippet": "All payment instructions are screened against the applicable sanctions lists before release. Screening covers originator, beneficiary, both institutions and the unstructu…",
+          "score": 0.61
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "e632262c98b07377",
+      "rule_section_path": "4",
+      "rule_text": "Payment cut-off times must be published to customers in advance of any change.",
+      "status": "unclear",
+      "severity": "medium",
+      "explanation": "The policy states the cut-off times but the excerpts say nothing about notifying customers before they change.",
+      "evidence_citations": [
+        {
+          "unit_id": "5d4e62ae74b678e6",
+          "section_path": "2 > 2.3",
+          "heading": "2.3 Cut-off times",
+          "snippet": "Same-day value cut-off times are 15:00 local time for EUR and GBP payments and 13:00 local time for USD payments. Instructions received after cut-off are given the next b…",
+          "score": 0.81
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "b05dc4fccb949078",
+      "rule_section_path": "1",
+      "rule_text": "Staff involved in payment operations must complete anti-money-laundering training at least once every twelve months.",
+      "status": "unclear",
+      "severity": "medium",
+      "explanation": "The excerpts cover payment operations and controls but do not address staff training.",
+      "evidence_citations": [
+        {
+          "unit_id": "cde84e6dea5523f9",
+          "section_path": "2 > 2.2",
+          "heading": "2.2 Initiation steps",
+          "snippet": "To initiate a payment: 1. Capture the originator and beneficiary details. 2. Validate the account format and currency. 3. Confirm available balance or facility. 4. Submit…",
+          "score": 0.44
+        },
+        {
+          "unit_id": "f5bd58b85bcee2c8",
+          "section_path": "1 > 1.1",
+          "heading": "1.1 Covered payment types",
+          "snippet": "This policy applies to all outbound customer payments initiated by the bank, including cross-border wire transfers, SEPA credit transfers and internal book transfers betw…",
+          "score": 0.41
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "57c9ee56826e222d",
+      "rule_section_path": "4",
+      "rule_text": "Transaction records must be retained for a minimum of five years from the value date.",
+      "status": "compliant",
+      "severity": "low",
+      "explanation": "The policy retains payment records for seven years from the value date, which exceeds the five-year minimum.",
+      "evidence_citations": [
+        {
+          "unit_id": "bf1f038c435de05d",
+          "section_path": "5 > 5.1",
+          "heading": "5.1 Transaction records",
+          "snippet": "Payment records, including the original instruction and all screening decisions, are retained for seven years from the value date.",
+          "score": 0.86
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "b5ed7c3e5601336d",
+      "rule_section_path": "1",
+      "rule_text": "The originator's full legal name, account number and registered address must be included on every cross-border transfer.",
+      "status": "compliant",
+      "severity": "low",
+      "explanation": "Section 3.1 requires the originator's full legal name, account number and registered address on every instruction.",
+      "evidence_citations": [
+        {
+          "unit_id": "bad1fa778320824f",
+          "section_path": "3 > 3.1",
+          "heading": "3.1 Originator data",
+          "snippet": "Every payment instruction must carry the originator's full legal name, account number and registered address. For cross-border payments the originator's country code is a…",
+          "score": 0.93
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "f0df402956ddcb5f",
+      "rule_section_path": "2",
+      "rule_text": "Every payment instruction must be screened against the applicable sanctions lists before the payment is released.",
+      "status": "compliant",
+      "severity": "low",
+      "explanation": "Section 4.1 screens all instructions against the applicable sanctions lists before release.",
+      "evidence_citations": [
+        {
+          "unit_id": "d6f326e8ef9719c1",
+          "section_path": "4 > 4.1",
+          "heading": "4.1 Sanctions screening",
+          "snippet": "All payment instructions are screened against the applicable sanctions lists before release. Screening covers originator, beneficiary, both institutions and the unstructu…",
+          "score": 0.9
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "c09e3b136c422fb3",
+      "rule_section_path": "3",
+      "rule_text": "Payments valued above 50,000 EUR must be authorised by a second approver who did not initiate the payment.",
+      "status": "compliant",
+      "severity": "low",
+      "explanation": "Section 4.2 requires approval by a second authorised user who was not the initiator above EUR 50,000.",
+      "evidence_citations": [
+        {
+          "unit_id": "b040860e30ba4e1c",
+          "section_path": "4 > 4.2",
+          "heading": "4.2 Dual authorization",
+          "snippet": "Payments with a value above EUR 50,000 or equivalent require approval by a second authorised user who was not involved in initiation. The approval is recorded against the…",
+          "score": 0.94
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "b6e0393222e43ed1",
+      "rule_section_path": "3",
+      "rule_text": "Every payment must carry a unique end-to-end reference that is preserved through the payment chain.",
+      "status": "compliant",
+      "severity": "low",
+      "explanation": "Section 3.3 assigns a unique end-to-end reference at initiation and carries it unchanged through the payment chain.",
+      "evidence_citations": [
+        {
+          "unit_id": "acaee042e89e3908",
+          "section_path": "3 > 3.3",
+          "heading": "3.3 Remittance information",
+          "snippet": "Each payment is assigned a unique end-to-end reference at initiation. The reference is carried unchanged through the payment chain and is reported back to the customer on…",
+          "score": 0.91
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "6bfe62875df5be73",
+      "rule_section_path": "4",
+      "rule_text": "An immutable audit trail must be maintained for every payment instruction and every decision taken on it.",
+      "status": "compliant",
+      "severity": "low",
+      "explanation": "Section 5.2 writes every state change to an append-only audit log with actor and timestamp.",
+      "evidence_citations": [
+        {
+          "unit_id": "71e110c5a20744db",
+          "section_path": "5 > 5.2",
+          "heading": "5.2 Audit trail",
+          "snippet": "Every state change on a payment — capture, amendment, screening decision, approval, release, return — is written to an append-only audit log that cannot be modified or de…",
+          "score": 0.89
+        }
+      ]
+    }
+  ],
+  "token_usage": {
+    "prompt_tokens": 9120,
+    "completion_tokens": 1450,
+    "total": 10570
+  },
+  "timing_ms": {
+    "total": 18400
+  }
+}
