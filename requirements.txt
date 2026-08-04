@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+pydantic-settings
+PyMuPDF
+markdown-it-py
+chromadb
+sentence-transformers
+anthropic
+jinja2
+mcp
+tiktoken

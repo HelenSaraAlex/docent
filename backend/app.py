@@ -1,0 +1,43 @@
+"""FastAPI composition root — tolerant router mounting (contract §7.3).
+
+Owner: M2. This is the ONLY place routers are mounted.
+
+Every router mounts inside try/except so a missing or broken module never blocks
+another member's demo path. Check GET /api/health to see what actually mounted.
+"""
+import importlib
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+logging.basicConfig(level=logging.INFO,
+                    format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+app = FastAPI(title="Semantic Knowledge Engine")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+MOUNTED: list[str] = []
+FAILED: dict[str, str] = {}
+
+for mod, name in [("documents", "documents"), ("query", "query"), ("validation", "validation"),
+                  ("skills", "skills"), ("registry", "registry")]:
+    try:
+        m = importlib.import_module(f"backend.routes.{mod}")
+        app.include_router(m.router, prefix="/api")
+        MOUNTED.append(name)
+        logging.info("router %s mounted", name)
+    except Exception as e:      # noqa: BLE001 — deliberate: a broken module must not block others
+        FAILED[name] = f"{type(e).__name__}: {e}"
+        logging.warning("router %s not mounted: %s", name, e)
+
+
+@app.get("/api/health")
+def health():
+    # NOTE: the contract §7.3 snippet is `[r.path for r in app.routes]`, which raises
+    # AttributeError on current FastAPI — app.routes also holds _IncludedRouter entries
+    # with no .path. Same response shape, version-safe access.
+    return {"ok": True,
+            "routers": sorted({p for r in app.routes if (p := getattr(r, "path", None))}),
+            "mounted": MOUNTED,      # module names, so an empty stub router still shows up
+            "failed": FAILED}        # name -> import error, for "find its owner immediately"
