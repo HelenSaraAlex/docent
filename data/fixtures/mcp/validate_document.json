@@ -1,0 +1,74 @@
+{
+  "rules_document_id": "bbb222",
+  "rules_title": "Compliance Checklist",
+  "checked_document_id": "aaa111",
+  "checked_title": "Payments Policy V3",
+  "summary": {
+    "total": 3,
+    "compliant": 0,
+    "violation": 3,
+    "unclear": 0
+  },
+  "notes": [],
+  "rows": [
+    {
+      "rule_unit_id": "18e58f841e38da16",
+      "rule_section_path": "1",
+      "rule_text": "All cross-border payments above 10,000 EUR must record the beneficiary's full postal address in the payment record.",
+      "status": "violation",
+      "severity": "high",
+      "explanation": "The policy wording does not mandate what the rule requires.",
+      "evidence_citations": [
+        {
+          "unit_id": "bad1fa778320824f",
+          "section_path": "3 > 3.1",
+          "heading": "3.1 Originator data",
+          "snippet": "Every payment instruction must carry the originator's full legal name, account number and registered address. For cross-border payments the originator's country code is additionally required.",
+          "score": 0.4725
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "b5ed7c3e5601336d",
+      "rule_section_path": "1",
+      "rule_text": "The originator's full legal name, account number and registered address must be included on every cross-border transfer.",
+      "status": "violation",
+      "severity": "high",
+      "explanation": "The policy wording does not mandate what the rule requires.",
+      "evidence_citations": [
+        {
+          "unit_id": "bad1fa778320824f",
+          "section_path": "3 > 3.1",
+          "heading": "3.1 Originator data",
+          "snippet": "Every payment instruction must carry the originator's full legal name, account number and registered address. For cross-border payments the originator's country code is additionally required.",
+          "score": 0.6726
+        }
+      ]
+    },
+    {
+      "rule_unit_id": "b05dc4fccb949078",
+      "rule_section_path": "1",
+      "rule_text": "Staff involved in payment operations must complete anti-money-laundering training at least once every twelve months.",
+      "status": "violation",
+      "severity": "high",
+      "explanation": "The policy wording does not mandate what the rule requires.",
+      "evidence_citations": [
+        {
+          "unit_id": "bad1fa778320824f",
+          "section_path": "3 > 3.1",
+          "heading": "3.1 Originator data",
+          "snippet": "Every payment instruction must carry the originator's full legal name, account number and registered address. For cross-border payments the originator's country code is additionally required.",
+          "score": 0.2245
+        }
+      ]
+    }
+  ],
+  "token_usage": {
+    "prompt_tokens": 1048,
+    "completion_tokens": 120,
+    "total": 1168
+  },
+  "timing_ms": {
+    "total": 7.5
+  }
+}

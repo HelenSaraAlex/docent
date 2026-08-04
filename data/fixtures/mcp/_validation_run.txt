@@ -1,0 +1,175 @@
+M3 validation run — 2026-08-04T08:25:20Z
+python 3.11.15 · offline mode (no ANTHROPIC_API_KEY; huggingface.co unreachable from this sandbox)
+
+
+=== 0 · setup
+  (offline) llm.claude_client.complete replaced with a scripted fake
+  ! embedding model unavailable (ProxyError) — falling back to hashing-fallback; shapes are still verified, ranking quality is not
+  provider=hashing-fallback dim=384 enrich_enabled=False rerank_enabled=True
+  ok   indexed fixsample001 (37 units) 'Swift Mt103 Message Specification'
+  ok   indexed aaa111 (16 units) 'Payments Policy V3'
+  ok   indexed bbb222 (13 units) 'Compliance Checklist'
+
+=== 1 · build_where (Chroma's three legal shapes)
+  ok   build_where(): no filters -> None
+  ok   build_where(): one filter -> bare condition
+  ok   build_where(): types only -> $in, never $and:[one]
+  ok   build_where(): two filters -> $and
+  ok   build_where(): empty strings -> None, never {}
+
+=== 2 · query pipeline (§8.2)
+    answer: 'Field 32A must carry value date, currency and amount [1]. Amounts are validated against the currency'
+    timing_ms: {"embed": 0.1, "search": 5.8, "rerank": 324.7, "generate": 0.1, "total": 330.7, "degraded": true}
+  ok   query: §8.2 top-level keys
+  ok   query: token_usage keys
+  ok   query: token_usage.total sums
+  ok   query: timing_ms.total present
+  ok   query: citation keys
+  ok   query: citation keys
+  ok   query: section keys
+  ok   query: section keys
+  ok   query: section keys
+  ok   query: section keys
+  ok   query: section keys
+  ok   query: every score in 0-1 (contract §6: higher = better)
+  ok   query: retrieved something
+  ok   query: citations are a subset of retrieved_sections
+  ok   query: citation count matches the [n] markers in the answer
+  ok   query: retrieved_sections carry full verbatim content ('show your work' panel)
+
+=== 3 · typed retrieval (demo beat)
+  ok   typed retrieval: only ValidationRule units come back
+  ok   typed retrieval: filters.content_type visibly changes results
+    unfiltered: ['FAQ', 'FAQ', 'Definition', 'Warning', 'Exception']
+    filtered:   ['ValidationRule', 'ValidationRule', 'ValidationRule', 'ValidationRule', 'ValidationRule']
+
+=== 4 · refusal path
+  ok   refusal: exact contract string
+  ok   refusal: citations == [] (a cited refusal breaks trust)
+  ok   refusal: §8.2 top-level keys
+  ok   refusal: token_usage keys
+  ok   refusal: token_usage.total sums
+  ok   refusal: timing_ms.total present
+  ok   refusal: section keys
+  ok   refusal: section keys
+  ok   refusal: section keys
+  ok   refusal: section keys
+  ok   refusal: section keys
+  ok   refusal: every score in 0-1 (contract §6: higher = better)
+  ok   empty_response(): refusal string, no sections
+  ok   empty_response: §8.2 top-level keys
+  ok   empty_response: token_usage keys
+  ok   empty_response: token_usage.total sums
+  ok   empty_response: timing_ms.total present
+  ok   empty_response: every score in 0-1 (contract §6: higher = better)
+
+=== 5 · cross-document validation (§8.3)
+  ok   validate: §8.3 top-level keys
+  ok   validate: direction — rules=bbb222 (checklist), checked=aaa111 (policy)
+  ok   validate: rules_title
+  ok   validate: checked_title
+  ok   validate: notes is a list (empty in the normal case)
+  ok   validate: summary.total == len(rows)
+  ok   validate: summary counts add up
+  ok   validate: row keys
+  ok   validate: status enum
+  ok   validate: severity enum
+  ok   validate: row keys
+  ok   validate: status enum
+  ok   validate: severity enum
+  ok   validate: row keys
+  ok   validate: status enum
+  ok   validate: severity enum
+  ok   validate: row keys
+  ok   validate: status enum
+  ok   validate: severity enum
+  ok   validate: row keys
+  ok   validate: status enum
+  ok   validate: severity enum
+  ok   validate: row keys
+  ok   validate: status enum
+  ok   validate: severity enum
+  ok   validate: rows sorted violation -> unclear -> compliant
+  ok   validate: every evidence citation points into the CHECKED document
+    summary: {"total": 6, "compliant": 0, "violation": 6, "unclear": 0}  notes=[]
+    slowest path total=17.6ms  tokens=2317
+
+=== 6 · REST routes (§8, the M3<->M4 surface)
+  ok   routes: query + validation mounted
+  ok   POST /api/query -> 200
+  ok   POST /api/query: §8.2 shape
+  ok   POST /api/query: filters.content_type reached the service
+  ok   POST /api/query: question shorter than 3 chars -> 422
+  ok   POST /api/query: top_k > 20 -> 422
+  ok   POST /api/validate: 404 names WHICH document is missing
+  ok   POST /api/validate -> 200 with the §8.3 shape
+
+=== 7 · MCP server (§9)
+  ok   mcp: no print() call in server.py (stdout is the transport)
+  ok   mcp: no top-level mcp/ directory shadowing the SDK (contract §2)
+  ok   mcp: six tools registered
+  ok   mcp: every tool carries a real description (the schema is the agent's docs)
+  ok   mcp: every parameter documented
+  ok   mcp: compress_document wrote nothing to stdout
+  ok   mcp: compress_document returned a result
+  ok   mcp: query_document wrote nothing to stdout
+  ok   mcp: query_document returned a result
+  ok   mcp: validate_document wrote nothing to stdout
+  ok   mcp: validate_document returned a result
+  ok   mcp: generate_skill wrote nothing to stdout
+  ok   mcp: generate_skill responded (pending M1)
+  ok   mcp: search_registry wrote nothing to stdout
+  ok   mcp: search_registry responded (pending M1)
+  ok   mcp: load_skill wrote nothing to stdout
+  ok   mcp: load_skill responded (pending M1)
+  ok   mcp: missing required arg -> error payload, no crash
+  ok   mcp: unknown tool -> error payload, no crash
+  ok   mcp: compress_document returns an outline, not the whole manifest
+
+=== 8 · prompts actually sent to Claude
+  ok   prompts: both call kinds were exercised
+  ok   prompts: answer system prompt is §8's verbatim
+  ok   prompts: grounding + refusal instruction present
+  ok   prompts: user prompt is QUESTION / EXCERPTS
+  ok   prompts: excerpts numbered [1..n] in order — citation markers depend on it
+  ok   prompts: excerpt header carries content_type
+  ok   prompts: answers use ANSWER_MODEL
+  ok   prompts: judge system prompt verbatim
+  ok   prompts: the §18 edge-case rule is in the judge prompt
+  ok   prompts: judge prompt names both documents
+  ok   prompts: judge runs in json_mode
+
+=== 9 · reranker path (fake cross-encoder — no 90MB download)
+  ok   rerank: cross-encoder path not flagged degraded
+  ok   rerank: reorders by cross-encoder score, not cosine
+  ok   rerank: logits normalized into 0-1 (M4 renders these)
+  ok   rerank: sigmoid maps +6 -> ~1, -4 -> ~0
+  ok   rerank: honours top_k
+  ok   rerank: predict failure -> cosine order, degraded=true
+  ok   rerank: unloadable model -> degraded
+
+=== 10 · excerpt budget
+  ok   excerpt budget: oversized payload truncated (1/5)
+  ok   excerpt budget: drops the LOWEST-scoring hits, keeps the numbering prefix
+  ok   excerpt budget: small payload untouched
+
+=== 11 · claude_client retries + extract_json
+  ok   client: retries a 429 twice then succeeds, usage summed
+  ok   client: a 400 raises LLMError without retrying
+  ok   client: merge_usage sums
+  ok   client: extract_json('{"a": 1}'...)
+  ok   client: extract_json('```json\n{"a": 1}\n```'...)
+  ok   client: extract_json('Sure! Here you go: [{"a"'...)
+  ok   client: extract_json('```\n{"a": {"b": [1,2]}}\n'...)
+  ok   client: extract_json('') raises ValueError
+  ok   client: extract_json('no json here at all') raises ValueError
+
+=== 12 · validation resilience + untyped-checklist fallback
+  ok   resilience: exactly one row degraded (1)
+  ok   resilience: a failed assessment is unclear, never a violation
+  ok   resilience: the other rules still produced rows
+  ok   fallback: untyped checklist -> notes carries the amber-banner message
+  ok   fallback: still produced rows from the largest units
+  ok   guardrail: max_rules is capped at 20 (the on-stage time budget)
+
+ALL CHECKS PASSED

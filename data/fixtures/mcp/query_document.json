@@ -1,0 +1,69 @@
+{
+  "answer": "Field 32A must carry value date, currency and amount [1]. Amounts are validated against the currency's decimal rules [2].",
+  "citations": [
+    {
+      "unit_id": "c6544d8382eef647",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "ValidationRule",
+      "snippet": "The value date in field 32A must be a valid banking day for the currency concerned. The integer part of the amount must contain at least one digit and the decimal comma is mandatory. The number of digits after the comma must not exceed the",
+      "score": 0.4167,
+      "page": 7
+    },
+    {
+      "unit_id": "c4108e2deb969d23",
+      "section_path": "4 > 4.1",
+      "heading": "4.1 Network validated rules",
+      "content_type": "ValidationRule",
+      "snippet": "If field 33B is present and the currency codes in fields 32A and 33B differ, field 36 must be present. If the currency codes are the same, field 36 must not be present.",
+      "score": 0.375,
+      "page": 11
+    }
+  ],
+  "retrieved_sections": [
+    {
+      "unit_id": "c6544d8382eef647",
+      "section_path": "3 > 3.4",
+      "heading": "3.4 Field 32A Value Date, Currency, Amount",
+      "content_type": "ValidationRule",
+      "summary": "",
+      "content": "The value date in field 32A must be a valid banking day for the currency concerned. The integer part of the amount must contain at least one digit and the decimal comma is mandatory. The number of digits after the comma must not exceed the maximum allowed for the currency.",
+      "score": 0.4167,
+      "page": 7
+    },
+    {
+      "unit_id": "c4108e2deb969d23",
+      "section_path": "4 > 4.1",
+      "heading": "4.1 Network validated rules",
+      "content_type": "ValidationRule",
+      "summary": "",
+      "content": "If field 33B is present and the currency codes in fields 32A and 33B differ, field 36 must be present. If the currency codes are the same, field 36 must not be present.",
+      "score": 0.375,
+      "page": 11
+    },
+    {
+      "unit_id": "874dd13618a540ef",
+      "section_path": "4 > 4.1",
+      "heading": "4.1 Network validated rules",
+      "content_type": "ValidationRule",
+      "summary": "",
+      "content": "Field 33B is mandatory when both the sender and the receiver are located in a country within the European Economic Area. It is optional otherwise.",
+      "score": 0.3441,
+      "page": 11
+    }
+  ],
+  "token_usage": {
+    "embedding_tokens": 11,
+    "prompt_tokens": 227,
+    "completion_tokens": 40,
+    "total": 278
+  },
+  "timing_ms": {
+    "embed": 0.1,
+    "search": 4.8,
+    "rerank": 0.0,
+    "generate": 0.1,
+    "total": 5.0,
+    "degraded": true
+  }
+}
