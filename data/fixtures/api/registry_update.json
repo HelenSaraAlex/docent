@@ -1,0 +1,33 @@
+{
+  "path": "registry/skills/workflows/release-readiness-review",
+  "metadata": {
+    "name": "release-readiness-review",
+    "type": "capability",
+    "domain": "release-readiness-review",
+    "description": "Load before signing off a release; walks the readiness checklist and reports unclear rows as blockers.",
+    "source_document": "",
+    "source_checksum": "",
+    "stale": false,
+    "tags": [
+      "workflow",
+      "release",
+      "review"
+    ],
+    "audience": [
+      "developer",
+      "product"
+    ],
+    "requires_tools": [
+      "compress_document",
+      "query_document",
+      "validate_document"
+    ],
+    "operates_on": [
+      "any registered knowledge base"
+    ],
+    "concept_count": 0,
+    "created_at": "2026-08-05T11:04:00Z",
+    "updated_at": "2026-08-05T11:22:10Z",
+    "version": 2
+  }
+}

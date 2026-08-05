@@ -65,6 +65,21 @@ def write_skill(domain: str, skill_md: str, metadata: dict) -> str:
     return str(rel).replace("\\", "/")
 
 
+def update_skill(domain: str, skill_md: str | None, metadata_patch: dict) -> tuple[str, dict]:
+    """Merge a patch into metadata.json, optionally replace SKILL.md, bump version.
+
+    -> (path, metadata). Create and edit deliberately share one code path — and one
+    versioning rule — by both ending in write_skill(). Raises FileNotFoundError if the
+    skill is not published.
+    """
+    current = read_skill(domain)                    # FileNotFoundError if absent
+    meta = dict(current["metadata"])
+    meta.update({k: v for k, v in (metadata_patch or {}).items() if v is not None})
+    md = skill_md if (skill_md or "").strip() else current["skill_md"]
+    path = write_skill(domain, md, meta)             # bumps version, rewrites both files
+    return path, meta
+
+
 def read_skill(domain: str) -> dict:
     """-> {skill_md, metadata}. Raises FileNotFoundError if the skill is not published."""
     for kind in ("knowledge", "capability"):
@@ -99,23 +114,33 @@ def exists(domain: str) -> bool:
     return any((skill_dir(domain, k) / SKILL_FILE).exists() for k in ("knowledge", "capability"))
 
 
-def delete_skill(domain: str) -> bool:
+def delete_skill(domain: str) -> str | None:
+    """Remove SKILL.md + metadata.json. -> the deleted skill's type, or None if absent.
+
+    `slugify` inside `skill_dir` is what makes this safe: a domain containing `..` or a
+    separator is rejected before any path is touched. A leftover file (an editor swap
+    file, .DS_Store) leaves the directory in place rather than failing the delete —
+    a 500 here during a demo would look like data loss.
+    """
     for kind in ("knowledge", "capability"):
         d = skill_dir(domain, kind)
         if (d / SKILL_FILE).exists():
+            recorded = (_read_json(d / META_FILE) or {}).get("type") or kind
             for f in (d / SKILL_FILE, d / META_FILE):
                 f.unlink(missing_ok=True)
             try:
                 d.rmdir()
             except OSError:         # not empty — leave whatever else is in there
-                pass
-            return True
-    return False
+                log.info("[registry] %s deleted but directory not empty", domain)
+            log.info("[registry] deleted %s (%s)", domain, recorded)
+            return str(recorded)
+    return None
 
 
 # Aliases matching the names used in the M1 plan prose (store.write / store.list_all).
 write = write_skill
 read = read_skill
+update = update_skill
 list_all = list_metadata
 
 
