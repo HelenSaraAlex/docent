@@ -25,6 +25,13 @@ import skillsMock from "./fixtures/registry_skills.json";
 import searchMock from "./fixtures/registry_search.json";
 import loadMock from "./fixtures/registry_load.json";
 import healthMock from "./fixtures/health.json";
+// --- phase 2 fixtures (10_INT_2.MD §3.4/§3.7) ---
+import createMock from "./fixtures/registry_create.json";
+import updateMock from "./fixtures/registry_update.json";
+import deleteSkillMock from "./fixtures/registry_delete.json";
+import impactMock from "./fixtures/impact.json";
+import sourcesMock from "./fixtures/sources.json";
+import sourceMock from "./fixtures/source.json";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000/api";
 export const MOCK = import.meta.env.VITE_MOCK === "1";
@@ -60,6 +67,15 @@ function mockStatus(id) {
     unit_count: mockStageIdx >= 4 ? statusMock.unit_count : 0,
     error: null,
   };
+}
+
+// Query-string builder. Lives here so nobody ever has to reopen this file to add a
+// filter — api.js is frozen after the phase-2 integration commit (10_INT_2.MD §2).
+function qs(params) {
+  const pairs = Object.entries(params ?? {})
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+  return pairs.length ? `?${pairs.join("&")}` : "";
 }
 
 async function call(path, { method = "GET", body, mock, mockDelay = 400 } = {}) {
@@ -128,8 +144,39 @@ export const api = {
     call("/skills/generate", { method: "POST", body, mock: genMock, mockDelay: 1800 }),
   publishSkill: (body) =>
     call("/skills/publish", { method: "POST", body, mock: pubMock, mockDelay: 600 }),
-  skills: () => call("/registry/skills", { mock: skillsMock, mockDelay: 250 }),
-  searchSkills: (q) =>
-    call(`/registry/search?q=${encodeURIComponent(q)}`, { mock: searchMock, mockDelay: 250 }),
+  // `params` is optional: {audience, type} (phase 2, §5.2). Omitted -> everything.
+  skills: (params) =>
+    call(`/registry/skills${qs(params)}`, { mock: skillsMock, mockDelay: 250 }),
+  searchSkills: (q, audience) =>
+    call(`/registry/search${qs({ q, audience })}`, { mock: searchMock, mockDelay: 250 }),
   loadSkill: (domain) => call(`/registry/skills/${domain}`, { mock: loadMock, mockDelay: 400 }),
+
+  // --- phase 2: registry write (Member A) -------------------------------- //
+  // The client sends name/description/tags/audience (+ skill_md for capability
+  // skills). type/domain/source_*/created_at/updated_at/version are service-owned —
+  // contract §8.4 precedence, unchanged.
+  createSkill: (body) =>
+    call("/registry/skills", { method: "POST", body, mock: createMock, mockDelay: 500 }),
+  updateSkill: (domain, body) =>
+    call(`/registry/skills/${domain}`, { method: "PUT", body, mock: updateMock, mockDelay: 450 }),
+  deleteSkill: (domain) =>
+    call(`/registry/skills/${domain}`, { method: "DELETE", mock: deleteSkillMock, mockDelay: 350 }),
+
+  // --- phase 2: impact + sources (Member B) ------------------------------ //
+  // base_document_id   = the KB that CHANGED (the policy)
+  // target_document_id = the KB judged for impact (the design/product KB)
+  impact: (body) => call("/impact", { method: "POST", body, mock: impactMock, mockDelay: 2200 }),
+  sources: () => call("/sources", { mock: sourcesMock, mockDelay: 250 }),
+  source: (id) => call(`/sources/${id}`, { mock: sourceMock, mockDelay: 200 }),
+  createSource: (body) =>
+    call("/sources", { method: "POST", body, mock: sourceMock, mockDelay: 600 }),
+  syncSource: (id) =>
+    call(`/sources/${id}/sync`, { method: "POST", mock: { source_id: id, stage: "queued" } }),
+  patchSource: (id, body) =>
+    call(`/sources/${id}`, { method: "PATCH", body, mock: sourceMock, mockDelay: 300 }),
+  deleteSource: (id) =>
+    call(`/sources/${id}`, {
+      method: "DELETE",
+      mock: { source_id: id, deleted: true, documents_removed: [] },
+    }),
 };

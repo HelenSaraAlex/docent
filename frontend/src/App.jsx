@@ -4,12 +4,16 @@ import QueryTab from "./tabs/QueryTab.jsx";
 import SkillTab from "./tabs/SkillTab.jsx";
 import RegistryTab from "./tabs/RegistryTab.jsx";
 import ValidateTab from "./tabs/ValidateTab.jsx";
+import ImpactTab from "./tabs/ImpactTab.jsx";
+import SourcesTab from "./tabs/SourcesTab.jsx";
 
 const TABS = [
   { id: "query", label: "1 · Semantic Query" },
   { id: "skill", label: "2 · Generate Skill" },
   { id: "registry", label: "3 · Registry" },
   { id: "validate", label: "4 · Validate" },
+  { id: "impact", label: "5 · Impact" },
+  { id: "sources", label: "6 · Sources" },
 ];
 
 export default function App() {
@@ -25,6 +29,9 @@ export default function App() {
 
   // Cross-tab hand-offs that carry the demo narrative.
   const [highlightSkill, setHighlightSkill] = useState(null);
+  // Sources -> Impact hand-off (phase 2): a refresh that changed a page can jump
+  // straight into an impact run with the base document and its delta prefilled.
+  const [impactPrefill, setImpactPrefill] = useState(null);
 
   const refreshDocuments = useCallback(async ({ select } = {}) => {
     setDocsLoading(true);
@@ -51,6 +58,10 @@ export default function App() {
   const goToSkillTab = (documentId) => {
     if (documentId) setActiveDocumentId(documentId);
     setTab("skill");
+  };
+  const goToImpact = (prefill) => {
+    setImpactPrefill(prefill ?? null);
+    setTab("impact");
   };
   const goToRegistry = (domain) => {
     setHighlightSkill(domain ?? null);
@@ -111,6 +122,13 @@ export default function App() {
           <RegistryTab highlight={highlightSkill} clearHighlight={() => setHighlightSkill(null)} />
         )}
         {tab === "validate" && <ValidateTab {...shared} />}
+        {tab === "impact" && <ImpactTab {...shared} prefill={impactPrefill} />}
+        {tab === "sources" && (
+          <SourcesTab
+            {...shared}
+            onAnalyzeImpact={goToImpact}
+          />
+        )}
 
         <p className="footer-note">
           Typed, cited retrieval · compiled SKILL.md · cross-document validation · MCP.

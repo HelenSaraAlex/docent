@@ -15,6 +15,7 @@ Exit code 0 = all checks passed.
 from __future__ import annotations
 
 import logging
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -47,6 +48,12 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="m1smoke"))
     pdf = tmp / "demo.pdf"
     build(str(pdf))
+
+    # A previous run that died mid-way must not fail this one: version numbers and
+    # "already exists" checks are only meaningful from a clean slate.
+    for leftover in (DOMAIN, f"{DOMAIN}-workflow"):
+        store.delete_skill(leftover)
+    manifest_store.delete(DOC_ID)
 
     # ---------------- stages 1-3 -------------------------------------------
     print("\n1. parser (PDF -> section tree -> units)")
@@ -150,6 +157,82 @@ def main() -> int:
     manifest_store.write(changed)
     check("stale flips to True when the source changes",
           registry_service.load_skill(DOMAIN)["metadata"]["stale"] is True)
+
+    # ---------------- phase 2: CRUD + audience scoping --------------------
+    print("\n5. phase 2 — skill CRUD, audience scoping, role-scoped MCP tools")
+    cap = f"{DOMAIN}-workflow"
+    cap_md = ("---\nname: " + cap + "\ntype: capability\n---\n\n"
+              "# Smoke workflow\n\n## Procedure\n1. compress_document\n2. query_document\n")
+    try:
+        skill_service.create_or_update(cap, {"name": cap, "skill_md": cap_md,
+                                             "type": "knowledge"}, allow_create=True)
+        check("authoring a knowledge skill is refused", False)
+    except ValueError as e:
+        check("authoring a knowledge skill is refused", "compiled, not authored" in str(e))
+
+    created = skill_service.create_or_update(cap, {
+        "name": cap, "description": "Smoke-test capability skill.", "skill_md": cap_md,
+        "tags": ["smoke"], "audience": ["developer"],
+        "requires_tools": ["compress_document", "query_document"],
+        # the service must ignore both of these
+        "version": 42, "source_checksum": "TAMPERED"}, allow_create=True)
+    cmeta = created["metadata"]
+    check("create returns a capability skill", cmeta["type"] == "capability", created["path"])
+    check("create ignores client-owned fields",
+          cmeta["version"] == 1 and cmeta["source_checksum"] == "")
+    check("capability skill is never stale", cmeta["stale"] is False)
+
+    try:
+        skill_service.create_or_update(cap, {"name": cap, "skill_md": cap_md}, allow_create=True)
+        check("duplicate create is rejected", False)
+    except ValueError as e:
+        check("duplicate create is rejected", str(e).startswith("exists:"))
+
+    edited = skill_service.create_or_update(
+        cap, {"description": "Edited.", "audience": ["developer", "product"]},
+        allow_create=False)
+    check("update bumps the version", edited["metadata"]["version"] == 2)
+    check("update sets updated_at", bool(edited["metadata"]["updated_at"]))
+    check("update rewrites audience", edited["metadata"]["audience"] == ["developer", "product"])
+
+    try:
+        skill_service.create_or_update(DOMAIN, {"skill_md": "# hand written"}, allow_create=False)
+        check("generated skill_md is read-only", False)
+    except ValueError as e:
+        check("generated skill_md is read-only", "regenerate" in str(e))
+
+    check("audience filter hides scoped skills",
+          cap not in [m["name"] for m in registry_service.list_skills(audience="compliance")]
+          and cap in [m["name"] for m in registry_service.list_skills(audience="product")])
+    check("type filter works",
+          all(m["type"] == "capability"
+              for m in registry_service.list_skills(type="capability")))
+    check("'all' audience is visible to every role",
+          registry_service.visible_to({"audience": ["all"]}, "product") is True)
+
+    try:
+        from mcp_server import roles
+        from mcp_server.tools import skills_dyn
+
+        os.environ["SKE_ROLE"] = "product"
+        tools = skills_dyn.dynamic_tools()
+        check("MCP exposes one tool per visible skill",
+              skills_dyn.tool_name(cap) in tools, ", ".join(sorted(tools)))
+        os.environ["SKE_ROLE"] = "compliance"
+        check("MCP tools respect the role", skills_dyn.tool_name(cap)
+              not in skills_dyn.dynamic_tools())
+        os.environ.pop("SKE_ROLE", None)
+        check("write tools are off by default", roles.allow_write() is False)
+    except Exception as e:      # noqa: BLE001 — the MCP SDK may be absent in a bare venv
+        check("MCP tool modules importable", False, f"{type(e).__name__}: {e}")
+
+    skill_service.delete(cap)
+    check("delete removes the skill", not store.exists(cap))
+    try:
+        skill_service.delete(cap)
+        check("deleting twice raises", False)
+    except FileNotFoundError:
+        check("deleting twice raises", True)
 
     # ---------------- cleanup ---------------------------------------------
     store.delete_skill(DOMAIN)

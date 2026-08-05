@@ -1,10 +1,15 @@
-"""Skill registry read path — owner: M1 (Day 2).
+"""Skill registry read path — owner: M1 (Day 2) / Member A (phase 2).
 
 `stale` is computed at read time: metadata.source_checksum != manifest.checksum
 (False if the manifest is gone). Nothing is cached — the badge has to flip the moment M2
 re-ingests a changed document, which is exactly the demo beat.
 
 Capability skills have no source document, so they are never stale.
+
+Phase 2 adds audience scoping. `visible_to()` is the ONE rule three surfaces share —
+REST (`?audience=`), the MCP tool list (`SKE_ROLE`) and the UI role selector. Import it;
+never reimplement it, or the three surfaces will disagree about who can see what and the
+disagreement will surface on stage.
 """
 from __future__ import annotations
 
@@ -16,13 +21,30 @@ from registry import store
 
 log = logging.getLogger(__name__)
 
-
-def list_skills() -> list[dict]:
-    return [_decorate(m) for m in store.list_metadata()]
+ALL = "all"
 
 
-def search(q: str, top_k: int = 10) -> list[dict]:
-    return registry_search.search(q, top_k=top_k, candidates=list_skills())
+def visible_to(meta: dict, audience: str | None) -> bool:
+    """True if this skill should be shown to `audience`. None/"all" sees everything."""
+    role = (audience or "").strip().lower()
+    if not role or role == ALL:
+        return True
+    tags = [str(a).strip().lower() for a in (meta.get("audience") or [ALL])]
+    return ALL in tags or role in tags
+
+
+def list_skills(audience: str | None = None, type: str | None = None) -> list[dict]:
+    """Every published skill, filtered by audience and/or type."""
+    kind = (type or "").strip().lower() or None
+    out = [_decorate(m) for m in store.list_metadata()]
+    if kind:
+        out = [m for m in out if str(m.get("type", "")).lower() == kind]
+    return [m for m in out if visible_to(m, audience)]
+
+
+def search(q: str, top_k: int = 10, audience: str | None = None) -> list[dict]:
+    """Keyword search over the skills this audience can see (contract §8.1 + `score`)."""
+    return registry_search.search(q, top_k=top_k, candidates=list_skills(audience=audience))
 
 
 def load_skill(domain: str) -> dict:
@@ -35,6 +57,8 @@ def load_skill(domain: str) -> dict:
 def _decorate(meta: dict) -> dict:
     out = dict(meta)
     out["stale"] = _is_stale(meta)
+    out.setdefault("audience", [ALL])
+    out.setdefault("updated_at", meta.get("created_at", ""))
     return out
 
 
