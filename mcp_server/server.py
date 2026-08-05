@@ -217,6 +217,18 @@ if _M1_READY:
         },
     })
 
+# B's tools (12_MEM_B.MD §5.5): analyze_impact, list_sources, sync_source. Same import
+# guard pattern as M1's block above — B's package being late or broken must not take
+# the other five tools down with it.
+try:
+    from mcp_server.tools import analysis as _analysis_tools
+    from mcp_server.tools import sources as _sources_tools
+
+    TOOLS.update(_analysis_tools.TOOLS)
+    TOOLS.update(_sources_tools.TOOLS)
+except Exception as e:      # noqa: BLE001
+    log.warning("impact/sources tools not registered: %s: %s", type(e).__name__, e)
+
 
 @server.list_tools()
 async def list_tools() -> list[Tool]:

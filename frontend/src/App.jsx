@@ -4,12 +4,16 @@ import QueryTab from "./tabs/QueryTab.jsx";
 import SkillTab from "./tabs/SkillTab.jsx";
 import RegistryTab from "./tabs/RegistryTab.jsx";
 import ValidateTab from "./tabs/ValidateTab.jsx";
+import ImpactTab from "./tabs/ImpactTab.jsx";
+import SourcesTab from "./tabs/SourcesTab.jsx";
 
 const TABS = [
   { id: "query", label: "1 · Semantic Query" },
   { id: "skill", label: "2 · Generate Skill" },
   { id: "registry", label: "3 · Registry" },
   { id: "validate", label: "4 · Validate" },
+  { id: "impact", label: "5 · Impact" },
+  { id: "sources", label: "6 · Sources" },
 ];
 
 export default function App() {
@@ -25,6 +29,9 @@ export default function App() {
 
   // Cross-tab hand-offs that carry the demo narrative.
   const [highlightSkill, setHighlightSkill] = useState(null);
+  // Sources tab -> Impact tab north-star flow (12_MEM_B.MD §19): jump to Impact
+  // with the changed page's document preselected as the base.
+  const [impactSeed, setImpactSeed] = useState(null);
 
   const refreshDocuments = useCallback(async ({ select } = {}) => {
     setDocsLoading(true);
@@ -55,6 +62,10 @@ export default function App() {
   const goToRegistry = (domain) => {
     setHighlightSkill(domain ?? null);
     setTab("registry");
+  };
+  const goToImpact = (seed) => {
+    setImpactSeed(seed ?? null);
+    setTab("impact");
   };
 
   const shared = {
@@ -111,10 +122,17 @@ export default function App() {
           <RegistryTab highlight={highlightSkill} clearHighlight={() => setHighlightSkill(null)} />
         )}
         {tab === "validate" && <ValidateTab {...shared} />}
+        {tab === "impact" && (
+          <ImpactTab {...shared} seed={impactSeed} clearSeed={() => setImpactSeed(null)} />
+        )}
+        {tab === "sources" && (
+          <SourcesTab onRunImpact={goToImpact} onSourceSynced={refreshDocuments} />
+        )}
 
         <p className="footer-note">
-          Typed, cited retrieval · compiled SKILL.md · cross-document validation · MCP.
-          Shapes frozen in integration contract §8.
+          Typed, cited retrieval · compiled SKILL.md · cross-document validation · impact
+          analysis · incremental Confluence sync · MCP. Shapes frozen in integration
+          contract §8.
         </p>
       </main>
     </>
