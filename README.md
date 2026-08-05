@@ -194,6 +194,67 @@ path if you're in a venv.
 Suggested agent script: *compress* → *query* → *generate_skill* → *search_registry* →
 *load_skill* → *validate_document*. Same services as the REST API, no duplicated logic.
 
+### Every skill is also a tool
+
+Beyond the six fixed tools, **each published skill gets its own tool**, rebuilt every time
+the client lists tools:
+
+| Tool | Input | What it does |
+|---|---|---|
+| `list_skills` | `{audience?}` | The catalogue: every visible skill, its type, and the tool name that loads it |
+| `skill_<domain>` | `{question?}` | No question → the whole SKILL.md. With a question, on a knowledge skill → a grounded, cited answer scoped to that skill's source document |
+| `publish_capability_skill` | `{domain, skill_md, …}` | Author a new capability skill (write tools only, see below) |
+| `update_skill` | `{domain, …}` | Edit metadata; markdown for capability skills only |
+| `delete_skill` | `{domain}` | Remove a registry entry (the source document is untouched) |
+
+So `swift-mt103` shows up as `skill_swift_mt103`. If a skill's source document changed
+since it was compiled, the tool description and the response both say so — an agent should
+never act on superseded rules without being told.
+
+**Publish a skill, then restart Claude Desktop** (or reconnect the server) to see its tool:
+the tool list is rebuilt per `list_tools()` call, but the client caches it for the session.
+
+### Per-team profiles
+
+Two environment variables scope the surface, so each team connects to its own profile of
+the *same* server:
+
+| Variable | Values | Effect |
+|---|---|---|
+| `SKE_ROLE` | `all` (default), `developer`, `product`, `compliance` | Only skills whose `audience` includes this role (or `all`) become tools |
+| `SKE_ALLOW_WRITE` | `0` (default), `1` | Whether `publish_capability_skill` / `update_skill` / `delete_skill` exist at all |
+
+```json
+{
+  "mcpServers": {
+    "docent-dev": {
+      "command": "python",
+      "args": ["-m", "mcp_server.server"],
+      "cwd": "/absolute/path/to/docent",
+      "env": { "ANTHROPIC_API_KEY": "sk-...", "SKE_ROLE": "developer", "SKE_ALLOW_WRITE": "1" }
+    },
+    "docent-product": {
+      "command": "python",
+      "args": ["-m", "mcp_server.server"],
+      "cwd": "/absolute/path/to/docent",
+      "env": { "ANTHROPIC_API_KEY": "sk-...", "SKE_ROLE": "product" }
+    }
+  }
+}
+```
+
+The dev profile lists the developer-audience skills plus the three write tools; the product
+profile lists neither. Set a skill's audience when you publish it, or in the Registry tab.
+
+> **This is scoping, not security.** There is no authentication in this build — anyone who
+> can edit the config can change `SKE_ROLE`. The `audience` list is deliberately the shape a
+> real ACL would take, so the upgrade path is authentication at the edge rather than a data
+> migration.
+
+Server logs go to **stderr** (stdout is the JSON-RPC transport). On macOS:
+`~/Library/Logs/Claude/mcp-server-*.log`; on Windows: `%APPDATA%\Claude\logs\`. The startup
+line reports the profile: `[mcp] serving 12 tools over stdio: …`.
+
 ---
 
 ## Known limitations

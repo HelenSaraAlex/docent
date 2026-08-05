@@ -1,0 +1,71 @@
+{
+  "base_document_id": "aaa111",
+  "base_title": "Payments Policy v3",
+  "target_document_id": "ccc333",
+  "target_title": "Payments Product Design",
+  "summary": {
+    "total": 4,
+    "impacted": 2,
+    "unclear": 1,
+    "no_change": 1
+  },
+  "notes": [
+    "no prior version available; treated all typed units as changes"
+  ],
+  "rows": [
+    {
+      "change_unit_id": "c0ffee1234567890",
+      "change_section_path": "2 > 2.4",
+      "change_text": "All cross-border payments above 10,000 EUR must record the beneficiary address.",
+      "status": "impacted",
+      "severity": "high",
+      "required_change": "Add a mandatory beneficiary-address field to the payment capture form and validate it above the threshold.",
+      "explanation": "The design captures beneficiary name and account only.",
+      "evidence_citations": [
+        {
+          "unit_id": "dead0000beef1111",
+          "section_path": "4 > 4.1",
+          "heading": "Beneficiary data",
+          "snippet": "Beneficiary name and account number are mandatory…",
+          "score": 0.79
+        }
+      ]
+    },
+    {
+      "change_unit_id": "c0ffee2234567890",
+      "change_section_path": "5 > 5.1",
+      "change_text": "Every repaired instruction must be released by a second operator.",
+      "status": "no_change",
+      "severity": "low",
+      "required_change": "",
+      "explanation": "The design already routes repairs through a second-operator queue.",
+      "evidence_citations": [
+        {
+          "unit_id": "dead0000beef2222",
+          "section_path": "6 > 6.2",
+          "heading": "Release queue",
+          "snippet": "Repaired instructions enter the four-eyes release queue…",
+          "score": 0.83
+        }
+      ]
+    },
+    {
+      "change_unit_id": "c0ffee3234567890",
+      "change_section_path": "3 > 3.2",
+      "change_text": "Back-valued instructions may not be released without written approval.",
+      "status": "unclear",
+      "severity": "medium",
+      "required_change": "",
+      "explanation": "No design section addresses back-valued instructions.",
+      "evidence_citations": []
+    }
+  ],
+  "token_usage": {
+    "prompt_tokens": 9120,
+    "completion_tokens": 1450,
+    "total": 10570
+  },
+  "timing_ms": {
+    "total": 18400
+  }
+}

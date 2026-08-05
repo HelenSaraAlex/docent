@@ -28,6 +28,15 @@ async def lifespan(_app: FastAPI):
         logging.info("embedding provider ready: %s dim=%d", p.name, p.dim)
     except Exception as e:      # noqa: BLE001
         logging.warning("embedding provider not ready: %s: %s", type(e).__name__, e)
+
+    # Phase 2: the source refresh loop (Confluence). Same tolerance rule — if the
+    # scheduler cannot start, the API still serves every other route.
+    try:
+        from backend.services import sync_service
+
+        await sync_service.start_scheduler()
+    except Exception as e:      # noqa: BLE001
+        logging.warning("source scheduler not started: %s: %s", type(e).__name__, e)
     yield
 
 
@@ -38,7 +47,8 @@ MOUNTED: list[str] = []
 FAILED: dict[str, str] = {}
 
 for mod, name in [("documents", "documents"), ("query", "query"), ("validation", "validation"),
-                  ("skills", "skills"), ("registry", "registry")]:
+                  ("skills", "skills"), ("registry", "registry"),
+                  ("impact", "impact"), ("sources", "sources")]:
     try:
         m = importlib.import_module(f"backend.routes.{mod}")
         app.include_router(m.router, prefix="/api")

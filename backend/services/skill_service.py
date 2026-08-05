@@ -20,7 +20,12 @@ from skill_generator.generator import generate_skill_md
 
 log = logging.getLogger(__name__)
 
-CLIENT_FIELDS = ("name", "description", "tags", "concept_count")
+CLIENT_FIELDS = ("name", "description", "tags", "concept_count", "audience")
+
+# Phase 2 (10_INT_2.MD §5.1/§6). "all" wins alone: a skill visible to everyone must not
+# also carry a role, or filtering becomes ambiguous.
+AUDIENCES = ("all", "developer", "product", "compliance")
+CAPABILITY_FIELDS = ("requires_tools", "operates_on")
 
 
 def generate(document_id: str, domain: str) -> dict:
@@ -53,23 +58,153 @@ def publish(document_id: str, domain: str, skill_md: str, metadata: dict) -> dic
     domain_slug = store.slugify(domain or manifest.domain or manifest.id)
 
     client = {k: v for k, v in (metadata or {}).items() if k in CLIENT_FIELDS}
+    now = _utcnow()
     meta = {
         "name": client.get("name") or domain_slug,
         "description": client.get("description") or f"Domain knowledge for {domain_slug}.",
         "tags": _tags(client.get("tags")),
+        "audience": normalise_audience(client.get("audience")),
         "concept_count": int(client.get("concept_count") or 0),
         # --- always overwritten, never taken from the client (contract §8.4) ---
         "type": "knowledge",
         "domain": domain_slug,
         "source_document": document_id,
         "source_checksum": manifest.checksum,
-        "created_at": _utcnow(),
+        "created_at": now,
+        "updated_at": now,
         "version": 1,                       # store bumps this if the folder already exists
     }
     path = store.write_skill(domain_slug, skill_md, meta)
     # `stale` is computed, never stored — but M4's publish fixture carries it, so the
     # response shape matches the registry rows they render. Freshly published = not stale.
     return {"path": path, "metadata": dict(meta, stale=False)}
+
+
+# --------------------------------------------------------------------------- #
+# phase 2 — the single write path behind POST, PUT and the MCP write tools
+# --------------------------------------------------------------------------- #
+def create_or_update(domain: str, body: dict, *, allow_create: bool) -> dict:
+    """-> {path, metadata}. One code path, so create and edit cannot drift apart.
+
+    Client-supplied keys: name, description, tags, audience, skill_md, requires_tools,
+    operates_on. Always service-owned: type, domain, created_at, updated_at, version and
+    — for knowledge skills — source_document / source_checksum, re-read from the manifest
+    and never taken from the client (the §8.4 precedence rule, extended).
+
+    Raises ValueError (-> 400/409) and FileNotFoundError (-> 404); the route maps them.
+    """
+    body = dict(body or {})
+    domain_slug = store.slugify(domain)
+    existing = _existing(domain_slug)
+
+    if allow_create and existing:
+        raise ValueError(f"exists: a skill is already published for domain {domain_slug!r}")
+    if not allow_create and not existing:
+        raise FileNotFoundError(f"no published skill for domain {domain_slug!r}")
+
+    kind = str((existing or {}).get("type") or body.get("type") or "capability").lower()
+    if kind not in ("capability", "knowledge"):
+        raise ValueError(f"type must be 'capability' or 'knowledge', got {kind!r}")
+    if allow_create and kind == "knowledge":
+        # A hand-created "knowledge" skill has no source document, so it can never go
+        # stale and can never be regenerated — it would look like a compiled skill and
+        # behave like a stray text file. Compile it instead.
+        raise ValueError("knowledge skills are compiled, not authored: use "
+                         "POST /api/skills/generate then /api/skills/publish")
+
+    skill_md = body.get("skill_md")
+    if kind == "knowledge" and (skill_md or "").strip():
+        # A generated skill whose markdown is hand-edited silently stops matching its
+        # source document, and the stale badge can no longer tell the truth.
+        raise ValueError("regenerate instead of hand-editing a generated skill: "
+                         "skill_md is read-only for type 'knowledge'")
+    if kind == "capability" and allow_create and not (skill_md or "").strip():
+        raise ValueError("skill_md is required when creating a capability skill")
+
+    patch: dict = {}
+    if body.get("name"):
+        patch["name"] = str(body["name"]).strip()
+    if body.get("description") is not None:
+        patch["description"] = str(body["description"]).strip()
+    if body.get("tags") is not None:
+        patch["tags"] = _tags(body["tags"])
+    if body.get("audience") is not None:
+        patch["audience"] = normalise_audience(body["audience"])
+    for field in CAPABILITY_FIELDS:
+        if body.get(field) is not None:
+            patch[field] = [str(x).strip() for x in body[field] if str(x).strip()]
+    patch["updated_at"] = _utcnow()
+    patch["type"] = kind
+    patch["domain"] = domain_slug
+
+    if existing:
+        path, meta = store.update_skill(domain_slug, skill_md, patch)
+        log.info("[skill] updated %s -> v%s", domain_slug, meta.get("version"))
+        return {"path": path, "metadata": dict(meta, stale=_stale(meta))}
+
+    meta = {
+        "name": patch.get("name") or domain_slug,
+        "description": patch.get("description") or f"Capability skill {domain_slug}.",
+        "tags": patch.get("tags", []),
+        "audience": patch.get("audience", ["all"]),
+        "concept_count": int(body.get("concept_count") or 0),
+        "type": kind,
+        "domain": domain_slug,
+        # Authored skills have no source document, so they are never stale (§8.4).
+        "source_document": "",
+        "source_checksum": "",
+        "created_at": patch["updated_at"],
+        "updated_at": patch["updated_at"],
+        "version": 1,
+    }
+    for field in CAPABILITY_FIELDS:
+        meta[field] = patch.get(field, [])
+    path = store.write_skill(domain_slug, skill_md or "", meta)
+    log.info("[skill] created %s (%s)", domain_slug, kind)
+    return {"path": path, "metadata": dict(meta, stale=False)}
+
+
+def delete(domain: str) -> dict:
+    """-> {domain, type, deleted: True}. Raises FileNotFoundError if nothing was there.
+
+    Registry-only by design: the source document and its vectors are untouched, so a
+    deleted knowledge skill is one Generate click away from coming back.
+    """
+    domain_slug = store.slugify(domain)
+    kind = store.delete_skill(domain_slug)
+    if kind is None:
+        raise FileNotFoundError(f"no published skill for domain {domain_slug!r}")
+    return {"domain": domain_slug, "type": kind, "deleted": True}
+
+
+def normalise_audience(raw: object) -> list[str]:
+    """-> a clean audience list. Unknown values are dropped; "all" collapses the list."""
+    if isinstance(raw, str):
+        raw = [t for t in raw.replace(",", " ").split() if t]
+    if not isinstance(raw, (list, tuple)) or not raw:
+        return ["all"]
+    picked = [str(a).strip().lower() for a in raw if str(a).strip()]
+    known = [a for a in dict.fromkeys(picked) if a in AUDIENCES]
+    if not known or "all" in known:
+        return ["all"]
+    return known
+
+
+def _existing(domain_slug: str) -> dict | None:
+    try:
+        return store.read_skill(domain_slug)["metadata"]
+    except (FileNotFoundError, ValueError):
+        return None
+
+
+def _stale(meta: dict) -> bool:
+    source, checksum = meta.get("source_document"), meta.get("source_checksum")
+    if not source or not checksum:
+        return False
+    try:
+        return manifest_store.read(source).checksum != checksum
+    except Exception:       # noqa: BLE001 — a missing manifest reads as "not stale" (§8.4)
+        return False
 
 
 # --------------------------------------------------------------------------- #

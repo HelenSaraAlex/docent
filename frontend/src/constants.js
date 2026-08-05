@@ -51,6 +51,26 @@ export const SEVERITY_ORDER = { high: 0, medium: 1, low: 2 };
 
 export const SKILL_TYPE_COLORS = { knowledge: "#4a9eff", capability: "#a855f7" };
 
+// --- phase 2 (10_INT_2.MD §3.6) ------------------------------------------- //
+
+// Skill audiences. "all" is the default and wins alone: a skill tagged ["all"] is
+// visible to every role. This is *scoping*, not security — there is no auth in this
+// build, and the demo says so out loud.
+export const AUDIENCES = ["all", "developer", "product", "compliance"];
+
+export const AUDIENCE_COLORS = {
+  all: "#64748b",
+  developer: "#4a9eff",
+  product: "#22c55e",
+  compliance: "#f59e0b",
+};
+
+// Impact rows sort impacted -> unclear -> no_change, the same shape validate uses,
+// so Tab 4 and Tab 5 read as one product.
+export const IMPACT_STATUS_ORDER = { impacted: 0, unclear: 1, no_change: 2 };
+
+export const SOURCE_KIND_LABELS = { confluence: "Confluence", github: "GitHub" };
+
 export function slugify(s) {
   return String(s || "")
     .toLowerCase()
