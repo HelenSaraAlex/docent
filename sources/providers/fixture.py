@@ -5,43 +5,88 @@ Incremental refresh is still REAL: the version numbers genuinely move and
 `content_hash` genuinely changes on exactly one page, so `sync()`'s diff logic is
 exercised for real — this only removes the network/auth dependency on stage.
 
-One env var away: `SKE_SOURCE_PROVIDER=fixture` (read in `sync_service.get_provider`).
+One env var away: `SKE_SOURCE_PROVIDER=fixture` (read by `sync_service._env`, which
+checks `os.environ` *and* `.env`).
 
-Generation model: the FIRST `list_pages()` call for a given provider instance
-returns the "before" snapshot (v1 of everything); every call after that returns
-the "after" snapshot (one page bumped to v2, with edited content). That mirrors
-the real demo beat — "pre-sync the space, THEN edit the page, THEN hit Refresh
-now" — without needing a live edit event to drive the transition.
+Generation model: the caller (`sync_service._arm_generation`) tells us which
+snapshot to serve, derived from persisted source state — never from an in-process
+call counter, which a rehearsal consumes and a backend restart rewinds. Generation
+0 is "before the edit" (the space as first published); generation 1 is "after the
+edit" (page 1179649 bumped v4 -> v5, three paragraphs rewritten and one section
+retired). Default is 0 so a provider used without arming is the "before" state.
+`SKE_FIXTURE_GEN=0|1` forces it.
+
+The edited page is deliberately built so the unit-level diff is the demo sentence
+"1 changed, 3 units upserted, 1 deleted": four `<h2>` sections in v1, three of them
+rewritten in v2, and the LAST one dropped. Dropping the last section (rather than a
+middle one) matters — `unit_id` is structural (`document_id|section_path|ordinal`),
+so removing a middle section would shift every later section's path and report a
+pile of spurious deletes.
 """
 from __future__ import annotations
 
 from sources.base import SourcePage
+from sources.env import env
 
 # 7 pages, one of which (beneficiary-data) gets edited between generation 0 and 1.
 # Content deliberately echoes the compliance-checklist fixture (validate.json's
 # "beneficiary address for payments > 10,000 EUR" rule) so a demo can run impact
 # analysis with `base_document_id` = the compliance checklist and `target_document_id`
 # = this Confluence-sourced product design doc, and get a real `impacted` row.
+_BENEFICIARY_V1 = (
+    "<h1>Beneficiary data</h1>"
+    "<p>This page describes what the payment initiation form captures about the "
+    "beneficiary, and how those fields are validated before a payment is released.</p>"
+
+    "<h2>1 Capture rules</h2>"
+    "<p>Beneficiary name and account number are captured on every payment "
+    "instruction. Beneficiary address is captured where the customer supplies it "
+    "but is <strong>not a mandatory field</strong> in the payment initiation form.</p>"
+
+    "<h2>2 Threshold validation</h2>"
+    "<p>The form applies a single validation threshold: payments above 50,000 EUR "
+    "are routed to manual review. No address-specific validation is applied at any "
+    "threshold.</p>"
+
+    "<h2>3 Screening handoff</h2>"
+    "<p>The capture service passes name and account number to sanctions screening. "
+    "Address is not included in the screening payload.</p>"
+
+    "<h2>4 Legacy fax instructions</h2>"
+    "<p>Payments received by fax are keyed in by the operations team using the same "
+    "form. This channel is retired at the end of the current quarter.</p>"
+)
+
+_BENEFICIARY_V2 = (
+    "<h1>Beneficiary data</h1>"
+    "<p>This page describes what the payment initiation form captures about the "
+    "beneficiary, and how those fields are validated before a payment is released.</p>"
+
+    "<h2>1 Capture rules</h2>"
+    "<p>Beneficiary name and account number are captured on every payment "
+    "instruction. For payments above 10,000 EUR, the beneficiary's <strong>full "
+    "postal address is now a mandatory field</strong> in the payment initiation "
+    "form and the form will not submit without it.</p>"
+
+    "<h2>2 Threshold validation</h2>"
+    "<p>The form applies two validation thresholds: payments above 10,000 EUR are "
+    "blocked until a complete beneficiary address is present, and payments above "
+    "50,000 EUR are additionally routed to manual review.</p>"
+
+    "<h2>3 Screening handoff</h2>"
+    "<p>The capture service passes name, account number and the full beneficiary "
+    "address to sanctions screening, so that address-based matches are evaluated "
+    "before release.</p>"
+)
+
 _PAGES = [
     {
         "page_id": "1179649",
         "title": "Beneficiary data",
         "version_v1": 4,
         "version_v2": 5,
-        "body_v1": (
-            "<h1>Beneficiary data</h1>"
-            "<p>Beneficiary name and account number are captured on every payment "
-            "instruction. Beneficiary address is captured where the customer supplies "
-            "it but is <strong>not a mandatory field</strong> in the payment initiation "
-            "form.</p>"
-        ),
-        "body_v2": (
-            "<h1>Beneficiary data</h1>"
-            "<p>Beneficiary name and account number are captured on every payment "
-            "instruction. For payments above 10,000 EUR, the beneficiary's "
-            "<strong>full postal address is now a mandatory field</strong> in the "
-            "payment initiation form and the form will not submit without it.</p>"
-        ),
+        "body_v1": _BENEFICIARY_V1,
+        "body_v2": _BENEFICIARY_V2,
     },
     {
         "page_id": "1179650",
@@ -98,16 +143,24 @@ _PAGES = [
 class FixtureProvider:
     kind = "confluence"
 
-    def __init__(self) -> None:
-        self._calls = 0
+    def __init__(self, generation: int | None = None) -> None:
+        forced = env("SKE_FIXTURE_GEN")
+        if generation is None and forced in ("0", "1"):
+            generation = int(forced)
+        self._gen = 1 if generation == 1 else 0
 
-    def _gen(self) -> int:
-        """0 = before the edit, 1 = after. See module docstring."""
-        return 0 if self._calls <= 1 else 1
+    def set_generation(self, generation: int) -> None:
+        """Called by `sync_service._arm_generation` before every `list_pages`, so the
+        snapshot served is a function of persisted state, not of how many times this
+        process has been asked."""
+        self._gen = 1 if int(generation) == 1 else 0
+
+    @property
+    def generation(self) -> int:
+        return self._gen
 
     def list_pages(self, space: str) -> list[SourcePage]:
-        self._calls += 1
-        gen = self._gen()
+        gen = self._gen
         return [
             SourcePage(
                 page_id=p["page_id"],
@@ -121,7 +174,7 @@ class FixtureProvider:
         ]
 
     def fetch_page(self, page_id: str) -> SourcePage:
-        gen = self._gen()
+        gen = self._gen
         rec = next((p for p in _PAGES if p["page_id"] == page_id), None)
         if rec is None:
             raise FileNotFoundError(f"fixture has no page_id={page_id}")

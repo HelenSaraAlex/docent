@@ -395,10 +395,13 @@ export default function QueryTab({
                 <div className="spread" style={{ alignItems: "flex-start" }}>
                   <div style={{ minWidth: 0 }}>
                     <TypeBadge type={u.content_type} />
-                    <div className="crumb" style={{ marginTop: 6 }}>
+                    <div className="crumb clamp-2" style={{ marginTop: 6 }}>
                       § {u.section_path}{u.page ? ` · p.${u.page}` : ""}
                     </div>
-                    <div style={{ fontWeight: 600, fontSize: 14, marginTop: 2 }}>{u.heading}</div>
+                    <div className="clamp-2" title={u.heading}
+                         style={{ fontWeight: 600, fontSize: 14, marginTop: 2 }}>
+                      {u.heading}
+                    </div>
                   </div>
                   <Score score={u.score} />
                 </div>

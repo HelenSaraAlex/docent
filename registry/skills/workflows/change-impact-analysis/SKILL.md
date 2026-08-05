@@ -2,7 +2,7 @@
 name: change-impact-analysis
 description: Load when a policy or regulation has changed and you need to find the product design changes it forces — run this before a human reviews the change request list.
 type: capability
-requires_tools: [compress_document, query_document, validate_document, generate_skill]
+requires_tools: [analyze_impact, compress_document, query_document, validate_document, generate_skill]
 operates_on: [any two registered knowledge bases]
 version: 1
 ---
@@ -39,8 +39,23 @@ pass/fail report against a single document.
 | `changed_document_id` | The policy that changed. Must be ingested (`compress_document`). |
 | `product_document_id` | The design/product KB to search for impact. Must be ingested. |
 | `prior_manifest` (optional) | The previous version of the policy, if you have it — enables a true diff instead of treating every rule as new. |
+| `changed_unit_ids` (optional) | The unit ids a source refresh reported as changed (`sync_source` returns them per page). Supplying them turns the fan-out into a true delta. |
 
 ## Procedure
+
+**Step 0 — use the tool if it is available.** This workflow is now implemented as a single
+call: `analyze_impact {base_document_id: <the policy that changed>, target_document_id:
+<the design / product KB>, max_units?: 20}`. It runs steps 2–5 below — Δ selection,
+scoped fan-out, grounded judging and aggregation — with the same guardrails, and returns
+the report already shaped (`summary`, `notes`, and `rows[]` carrying `status`, `severity`,
+`required_change`, `explanation` and dual `evidence_citations`). Direction matters and is
+the easiest thing to get backwards: **base is the document that changed; target is the
+document judged for impact.** When a Confluence refresh has just reported which units
+moved, pass them as `changed_unit_ids` so only the delta is assessed.
+
+Run steps 1–6 by hand only when `analyze_impact` is unavailable (an older server profile,
+or a source the service cannot reach). The manual path and the tool are deliberately the
+same procedure, so their reports are comparable.
 
 1. **Ingest / refresh both sides.** Call `compress_document {document_id}` on the changed
    policy and on the product KB. The tool returns section counts and content-type counts —
@@ -64,6 +79,12 @@ pass/fail report against a single document.
    units for which nothing relevant was retrieved — those are gaps, not passes.
 
 ## MCP call order
+
+```
+analyze_impact(base_document_id=policy, target_document_id=product KB)   <- the one-call path
+```
+
+Manual equivalent, when the tool is not on the server profile:
 
 ```
 compress_document(policy)  ->  compress_document(product KB)

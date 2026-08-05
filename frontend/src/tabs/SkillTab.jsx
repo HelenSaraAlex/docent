@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
-import { fmtInt, slugify } from "../constants.js";
+import { AUDIENCES, AUDIENCE_COLORS, fmtInt, slugify } from "../constants.js";
 import {
   DocumentPicker, Notice, Skeleton, Spinner, TokenChip, Toast,
 } from "../components/ui.jsx";
@@ -18,6 +18,14 @@ export default function SkillTab({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
+  // §5.1/§6: audience is what the role selector and the two Claude Desktop profiles
+  // filter on. Publishing without it silently writes ["all"], which un-scopes the
+  // skill — so it is part of the publish form, not an afterthought in the registry.
+  const [audience, setAudience] = useState(["all"]);
+  // Untouched => omit `audience` from the publish body entirely. Sending ["all"] would
+  // un-scope a skill that was already developer-only, which is exactly what regenerating
+  // swift-mt103 after a source change used to do.
+  const [audienceTouched, setAudienceTouched] = useState(false);
   const [view, setView] = useState("rendered");
 
   const [generating, setGenerating] = useState(false);
@@ -39,6 +47,8 @@ export default function SkillTab({
     setGen(null);
     setPublished(null);
     setError(null);
+    setAudience(["all"]);
+    setAudienceTouched(false);
   }, [activeDoc]);
 
   const generate = async () => {
@@ -73,6 +83,7 @@ export default function SkillTab({
           name: (name || domain).trim(),
           description: description.trim(),
           tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+          ...(audienceTouched ? { audience: audience.length ? audience : ["all"] } : {}),
           concept_count: gen.stats?.concept_count ?? 0,
         },
       });
@@ -139,6 +150,45 @@ export default function SkillTab({
           </div>
         </div>
 
+        <div className="row" style={{ marginTop: 12 }}>
+          <div className="col grow">
+            <label className="field">Audience (who may see this skill)</label>
+            <div className="chips">
+              {AUDIENCES.map((a) => {
+                const on = audience.includes(a);
+                const color = AUDIENCE_COLORS[a];
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    className="chip"
+                    aria-pressed={on}
+                    style={on
+                      ? { color, background: `${color}22`, borderColor: `${color}66` }
+                      : { opacity: 0.55 }}
+                    onClick={() => { setAudienceTouched(true); setAudience((cur) => {
+                      if (a === "all") return ["all"];
+                      const next = cur.includes(a)
+                        ? cur.filter((x) => x !== a)
+                        : [...cur.filter((x) => x !== "all"), a];
+                      return next.length ? next : ["all"];
+                    }); }}
+                  >
+                    {a}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="faint small" style={{ marginTop: 6 }}>
+              {audienceTouched
+                ? '"all" wins alone. A developer-only skill is invisible to the product '
+                  + "Claude Desktop profile and to the product role in the registry."
+                : "Leave this alone and a re-published skill keeps the audience it already "
+                  + "had; a brand-new skill defaults to everyone."}
+            </p>
+          </div>
+        </div>
+
         {!activeDocumentId && (
           <div style={{ marginTop: 14 }}>
             <Notice kind="info">Select a document to compile.</Notice>
@@ -152,6 +202,17 @@ export default function SkillTab({
           <Spinner>{busyCopy}</Spinner>
           <div style={{ marginTop: 14 }}><Skeleton lines={6} /></div>
         </section>
+      )}
+
+      {/* skill_service.generate returns stats.notes for degraded conditions — e.g.
+          "skill assembled deterministically (no LLM reduce)" when the reduce call
+          failed and the fallback assembled the skill from the digests. Same
+          convention as §8.3's notes, so it gets the same amber banner. Silently
+          dropping it would let a degraded skill look like a clean one on stage. */}
+      {gen?.stats?.notes?.length > 0 && !generating && (
+        <div className="notice amber" style={{ marginTop: 18 }}>
+          {gen.stats.notes.map((n, i) => <div key={i}>{n}</div>)}
+        </div>
       )}
 
       {gen && !generating && (

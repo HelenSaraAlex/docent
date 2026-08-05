@@ -35,6 +35,7 @@ from backend.config import settings
 from backend.models.core import iter_units
 from backend.services import ingestion_service, manifest_store
 from sources.base import SourceProvider
+from sources.env import env as _env
 from sources.html_to_md import html_to_md
 from sources.ids import source_document_id
 
@@ -117,7 +118,7 @@ def _provider_for(source_id: str, kind: str) -> SourceProvider:
     with _PROVIDERS_GUARD:
         if source_id not in _PROVIDERS:
             # Cut-line #1 (12_MEM_B.MD §7): one env var away from a live connector.
-            if os.environ.get("SKE_SOURCE_PROVIDER", "").strip().lower() == "fixture":
+            if _env("SKE_SOURCE_PROVIDER").lower() == "fixture":
                 from sources.providers.fixture import FixtureProvider
 
                 _PROVIDERS[source_id] = FixtureProvider()
@@ -222,6 +223,33 @@ def delete_source(source_id: str) -> dict:
 # sync — THE function
 # --------------------------------------------------------------------------- #
 
+def _arm_generation(provider: SourceProvider, rec: dict) -> None:
+    """Tell a replay provider which snapshot to serve, derived from what is ALREADY
+    on disk for this source — never from an in-process call counter.
+
+    Why it matters (rehearsal safety): a counter is consumed by the first
+    run-through and reset by any backend restart, which on the second rehearsal
+    either shows no delta at all or shows the versions running *backwards*
+    (v5 -> v4) with the narrative inverted. Deriving it from state means:
+    never synced -> "before" snapshot; synced at least once -> "after" snapshot,
+    stable across restarts and repeatable by deleting and re-adding the source.
+    `SKE_FIXTURE_GEN=0|1` forces it when rehearsing.
+    """
+    setter = getattr(provider, "set_generation", None)
+    if not callable(setter):
+        return
+    forced = _env("SKE_FIXTURE_GEN")
+    if forced in ("0", "1"):
+        setter(int(forced))
+        return
+    # "Has this source ever completed a clean sync?" — NOT "are any pages recorded?".
+    # A first sync that half-failed records a few pages; keying off that would flip the
+    # space to the "after" snapshot with most pages still un-ingested, and the
+    # "7 seen, 1 changed, 6 skipped" beat would be unreachable without a delete.
+    done_clean = bool(rec.get("last_synced_at")) and not (rec.get("last_result") or {}).get("pages_failed")
+    setter(1 if done_clean else 0)
+
+
 def _diff_and_ingest(document_id: str, domain: str) -> tuple[int, int, list[str]]:
     """Ingest, then diff manifests by content_hash to get units_upserted/deleted —
     the same comparison `reconcile()` makes internally, computed here with only its
@@ -259,6 +287,7 @@ def sync(source_id: str) -> dict:
 
         try:
             provider = _provider_for(source_id, rec["kind"])
+            _arm_generation(provider, rec)
             remote_pages = provider.list_pages(rec["space"])
         except Exception as e:      # noqa: BLE001 — connector failure -> status:"error"
             rec["status"] = "error"
@@ -270,10 +299,11 @@ def sync(source_id: str) -> dict:
                     "pages_deleted": 0, "units_upserted": 0, "units_deleted": 0,
                     "took_ms": 0, "changed_pages": [], "error": rec["error"]}
 
-        pages_seen = pages_changed = pages_skipped = pages_deleted = 0
+        pages_seen = pages_changed = pages_skipped = pages_deleted = pages_failed = 0
         units_upserted = units_deleted = 0
         changed_pages: list[dict] = []
         seen_page_ids: set[str] = set()
+        first_error: str | None = None
 
         for page in remote_pages:
             pages_seen += 1
@@ -321,6 +351,9 @@ def sync(source_id: str) -> dict:
                     "checksum": upload["checksum"], "title": full.title, "url": full.url,
                 }
             except Exception as e:      # noqa: BLE001 — one bad page must not void the sync
+                pages_failed += 1
+                if first_error is None:
+                    first_error = f"{page.title}: {type(e).__name__}: {e}"
                 log.warning("[sources] sync source_id=%s page_id=%s failed: %s: %s",
                             source_id, page.page_id, type(e).__name__, e)
 
@@ -330,22 +363,34 @@ def sync(source_id: str) -> dict:
             if not stored:
                 continue
             try:
-                result = ingestion_service.delete_document(stored["document_id"])
-                units_deleted += int(result.get("units_removed") or 0)
+                removal = ingestion_service.delete_document(stored["document_id"])
+                units_deleted += int(removal.get("units_removed") or 0)
             except Exception as e:      # noqa: BLE001
                 log.warning("[sources] delete vanished page %s failed: %s: %s",
                             page_id, type(e).__name__, e)
             pages_deleted += 1
 
+        # A sync in which every page failed must NOT read as a clean, successful
+        # sync (12_MEM_B.MD P3.3: "an unreachable connector must leave
+        # status:'error' with a readable message, not a spinner"). Page-level
+        # failures were previously swallowed, so "7 seen, 0 changed, 0 skipped"
+        # looked like "nothing changed" instead of "everything broke".
+        failed_everything = pages_failed > 0 and pages_failed == pages_seen
         result = {
             "pages_seen": pages_seen, "pages_changed": pages_changed,
             "pages_skipped": pages_skipped, "pages_deleted": pages_deleted,
+            "pages_failed": pages_failed,
             "units_upserted": units_upserted, "units_deleted": units_deleted,
             "took_ms": int((time.perf_counter() - t0) * 1000),
-            "changed_pages": changed_pages, "error": None,
+            "changed_pages": changed_pages,
+            "error": first_error if pages_failed else None,
         }
 
-        rec["status"] = "idle"
+        # status goes to "error" only when the whole sync was a wash; a partial failure
+        # stays "idle" (most pages did sync) but still carries the message, so the card
+        # never shows a clean green state next to an amber "3 pages failed" banner.
+        rec["status"] = "error" if failed_everything else "idle"
+        rec["error"] = first_error if pages_failed else None
         rec["last_synced_at"] = _now()
         rec["page_count"] = len(rec["pages"])
         rec["document_ids"] = sorted({p["document_id"] for p in rec["pages"].values()})

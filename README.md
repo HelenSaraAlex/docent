@@ -74,6 +74,9 @@ registry/skills/    <domain>/SKILL.md + metadata.json
 
 ## Setup
 
+On Windows/PowerShell, read **[Going live](#going-live--real-huggingface-models--real-anthropic-key)**
+below first — the script-execution policy blocks both `Activate.ps1` and `npm.ps1`.
+
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -102,11 +105,134 @@ npm run dev:live     # live mode  — talks to http://localhost:8000/api (VITE_M
 
 # mcp server (stdio — prints nothing to stdout by design)
 python -m mcp_server.server
+
+# phase-2 gate: sources + incremental refresh + impact + CRUD + role scoping
+python scripts/smoke_p2.py               # real models and real Claude
+python scripts/smoke_p2.py --offline     # deterministic embedder + canned judge, no network
 ```
 
-`GET /api/health` lists every router that mounted plus any that failed to import.
-Routers mount tolerantly, so a broken module never blocks another demo path — if a
-router is missing from that list, find its owner.
+### Phase-2 environment (sources, impact, roles)
+
+Every one of these is read from `os.environ` **or** from `.env` — `sources/env.py` exists
+because pydantic-settings loads `.env` into `Settings` and never into `os.environ`, so a
+var placed in `.env` used to be a silent no-op for the source layer.
+
+| Var | Default | What it does |
+|---|---|---|
+| `SKE_SOURCE_PROVIDER` | *(unset)* | `fixture` replays a recorded two-version Confluence space. The refresh is still genuinely incremental; only the network and auth go away. Unset = live connector. |
+| `SKE_FIXTURE_GEN` | *(unset)* | Escape hatch that forces the fixture snapshot: `0` before the page edit, `1` after. Leave it unset — the snapshot is then derived from whether the source has completed a clean sync, so a restart cannot rewind the demo. Note that forcing `0` rewinds the page *content*, so the sync you run while it is set reports `v5 → v4`; to re-arm a rehearsal, delete and re-add the source instead. |
+| `CONFLUENCE_BASE_URL` / `CONFLUENCE_EMAIL` / `CONFLUENCE_API_TOKEN` | *(unset)* | The live Confluence Cloud connector. You type the space **key** (`PAY`) in the UI; the provider resolves it to the numeric `space-id` itself. Missing or wrong credentials leave the source at `status:"error"` with the message verbatim — it never silently falls back to fixtures. |
+| `SKE_ROLE` | `all` | Filters the MCP skill tools by `audience`. Set per Claude Desktop profile. |
+| `SKE_ALLOW_WRITE` | `0` | Gates `publish_capability_skill` / `update_skill` / `delete_skill`. |
+
+`GET /api/health` reports which routers mounted. Read the **`mounted`** array (and
+`failed`, which maps a router name to its import error) — on current FastAPI the
+`routers` array only lists top-level paths, not the included routers', so `mounted` is
+the authoritative check. Routers mount tolerantly, so a broken module never blocks
+another demo path; if a name is missing from `mounted`, find its owner.
+
+```bash
+curl -s localhost:8000/api/health
+# {"ok":true,"routers":[...],"mounted":["documents","query","validation","skills","registry"],"failed":{}}
+```
+
+### Going live — real HuggingFace models + real Anthropic key
+
+**No code changes are needed.** The only file you edit is `.env`, and the only value that
+must change from `.env.example` is `ANTHROPIC_API_KEY`. Every default in
+`backend/config.py` is already the live setting: `ENRICH_ENABLED=true`,
+`RERANK_ENABLED=true`, `EMBEDDING_PROVIDER=sentence_transformers`, and the two model IDs
+(`claude-haiku-4-5-20251001`, `claude-sonnet-5`) are current, valid Anthropic API IDs.
+The embedding and reranker models come from HuggingFace, are public, and need **no HF
+token** — just outbound access to `huggingface.co` on first run.
+
+#### PowerShell: fix the execution policy first
+
+The same policy that blocks `npm.ps1` also blocks `.venv\Scripts\Activate.ps1`. Either
+allow signed scripts once for your user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+…or skip activation entirely and call the venv's interpreter directly
+(`.venv\Scripts\python.exe -m …`, `npm.cmd …`). Note that in PowerShell `curl` is an
+alias for `Invoke-WebRequest` — use **`curl.exe`** for the commands below.
+
+#### Order matters
+
+```powershell
+# 1 · deps (torch from PyPI on Windows is the CPU build, ~200MB)
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# 2 · config
+copy .env.example .env
+#    edit .env -> ANTHROPIC_API_KEY=sk-ant-...
+python -c "from backend.config import settings; print('key set:', bool(settings.anthropic_api_key), '| answer:', settings.answer_model, '| enrich:', settings.enrich_model)"
+
+# 3 · warm every download BEFORE demo day (~90MB each + the tiktoken encoding)
+python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('all-MiniLM-L6-v2'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); print('models cached')"
+python -c "import tiktoken; tiktoken.get_encoding('cl100k_base'); print('tiktoken cached')"
+
+# 4 · seed + prove the pipeline, with the backend NOT yet running
+python scripts/make_fixtures.py          # installs fixsample001 / aaa111 / bbb222
+python scripts/smoke_store.py            # real embeddings -> Chroma, then a real query
+python scripts/smoke_m1.py               # parser + skill generation
+python scripts/smoke_m3.py --live        # real Claude calls end to end
+python scripts/smoke_m3.py --dump-mcp    # save data/fixtures/mcp/*.json as demo insurance
+python scripts/smoke_p2.py               # phase 2: sources, refresh delta, impact, CRUD, roles
+
+# 5 · only now start the API (see the Chroma warning below)
+uvicorn backend.app:app --reload --port 8000
+curl.exe -s localhost:8000/api/health
+
+# 6 · frontend, in a second terminal
+cd frontend
+npm.cmd install
+npm.cmd run dev:live                     # http://localhost:5173
+```
+
+> **Start the backend last.** A running Chroma client does not see index writes made by
+> another process, so if you run `make_fixtures.py` or `smoke_store.py` *after* uvicorn is
+> up, every query returns "Not found in the provided document." and it looks like a
+> retrieval bug. Restart uvicorn after any script that writes to the index.
+
+#### Behind a corporate proxy
+
+If `huggingface.co` is blocked, the first ingest fails with a `ProxyError` from `httpx`.
+Either set the proxy for the session:
+
+```powershell
+$env:HTTPS_PROXY = "http://proxy.host:port"; $env:HTTP_PROXY = $env:HTTPS_PROXY
+```
+
+…or download the two models on a machine that can reach HuggingFace, copy the folders
+over, and point `.env` at the local paths — `SentenceTransformer`/`CrossEncoder` accept a
+directory as happily as a hub id:
+
+```
+EMBEDDING_MODEL=C:/models/all-MiniLM-L6-v2
+RERANKER_MODEL=C:/models/ms-marco-MiniLM-L-6-v2
+```
+
+Set `HF_HUB_OFFLINE=1` to force the cache and fail loudly rather than hanging on a
+blocked request.
+
+#### If the Anthropic key is missing or dies
+
+Nothing hard-fails to a stack trace, but the degradation is visible, so know what you're
+looking at:
+
+| Symptom | Cause | Fallback |
+|---|---|---|
+| Units all typed `Overview`, empty summaries | enrichment couldn't call Claude | set `ENRICH_ENABLED=false` for the regex classifier — faster, and tested |
+| `POST /query` 500s with `LLMError` | no key | retrieval still works; only answer synthesis needs Claude |
+| Amber banner over the SKILL.md preview | the LLM reduce failed; the skill was assembled deterministically from the digests | real but lower-quality skill — fix the key |
+| Amber "degraded ranking" chip | cross-encoder off or failed to load | cosine ordering; set `RERANK_ENABLED=true` and check the model cache |
+
+`GET /api/health` never depends on Claude, so it stays green either way — check the
+`mounted` array, not the answer quality, when diagnosing a boot problem.
 
 ### Seed data without a real PDF
 
@@ -271,8 +397,16 @@ that doesn't:
 - **No auth, no multi-tenancy, no rate limiting.** CORS is fully open.
 - Skill generation and validation both cost real Claude tokens; `max_rules` is capped
   at 20 and skills are capped at ~12 map calls to keep latency demo-shaped.
-- Change-impact analysis across two knowledge bases is seeded as a *capability skill*
-  in the registry, not implemented as a service.
+- **Change-impact analysis is now a real service** (`POST /api/impact`, `analyze_impact`);
+  the `change-impact-analysis` capability skill documents the workflow and points at the
+  tool. Like validation it is advisory: a change unit with no retrieved evidence is
+  `unclear`, never `no_change`.
+- **GitHub sources are presentation-only.** `POST /api/sources` with `kind:"github"`
+  returns 501; the card is visibly disabled and marked *planned*.
+- **Role segregation is scoping, not security.** `audience` filters the REST list, the MCP
+  tool surface and the UI, and the two Claude Desktop profiles differ by env var only —
+  anyone who can edit the config can change `SKE_ROLE`. The field is deliberately the
+  shape a real ACL would take, so the upgrade path is auth at the edge, not a migration.
 - No unit tests — `data/fixtures/api/*.json` and mock mode are the contract check.
 
 ## Repo map

@@ -24,6 +24,7 @@ import logging
 import os
 
 from sources.base import SourcePage
+from sources.env import env
 from sources.html_to_md import html_to_md
 
 log = logging.getLogger(__name__)
@@ -36,9 +37,10 @@ class ConfluenceConfigError(RuntimeError):
 
 
 def _config() -> tuple[str, str, str]:
-    base = os.environ.get("CONFLUENCE_BASE_URL", "").rstrip("/")
-    email = os.environ.get("CONFLUENCE_EMAIL", "")
-    token = os.environ.get("CONFLUENCE_API_TOKEN", "")
+    # env() reads os.environ first, then `.env` — see sources/env.py for why.
+    base = env("CONFLUENCE_BASE_URL").rstrip("/")
+    email = env("CONFLUENCE_EMAIL")
+    token = env("CONFLUENCE_API_TOKEN")
     if not (base and email and token):
         raise ConfluenceConfigError(
             "Confluence connector not configured — set CONFLUENCE_BASE_URL, "
@@ -51,6 +53,9 @@ def _config() -> tuple[str, str, str]:
 class ConfluenceMCPProvider:
     kind = "confluence"
 
+    def __init__(self) -> None:
+        self._space_ids: dict[str, str] = {}
+
     def _session(self):
         import requests
 
@@ -60,13 +65,39 @@ class ConfluenceMCPProvider:
         s.headers.update({"Accept": "application/json"})
         return s, base
 
+    def _space_id(self, s, base: str, space: str) -> str:
+        """Resolve a space KEY (what a human types: `PAY`) to the numeric space id
+        that `/api/v2/pages` requires. Passing the key straight through as
+        `space-id` — which reads plausibly — 400s on every request, so the live path
+        would never work. A numeric input is passed through untouched, and the
+        lookup is memoised per process because the mapping never changes.
+        """
+        space = (space or "").strip()
+        if space.isdigit():
+            return space
+        if space in self._space_ids:
+            return self._space_ids[space]
+        resp = s.get(f"{base}/api/v2/spaces", params={"keys": space, "limit": 1},
+                     timeout=_TIMEOUT_S)
+        resp.raise_for_status()
+        results = resp.json().get("results") or []
+        if not results:
+            raise FileNotFoundError(
+                f"Confluence space key {space!r} not found (or the API token has no "
+                f"access to it)")
+        space_id = str(results[0]["id"])
+        self._space_ids[space] = space_id
+        log.info("[confluence] resolved space key=%s -> space-id=%s", space, space_id)
+        return space_id
+
     def list_pages(self, space: str) -> list[SourcePage]:
-        """Cheap: id/title/version only. `body-format=none` keeps the payload tiny —
-        this is the call that runs every scheduler tick, so it must stay light."""
+        """Cheap: id/title/version only — no body is requested, which is what keeps
+        this light enough to run on every scheduler tick."""
         s, base = self._session()
         out: list[SourcePage] = []
         cursor = f"{base}/api/v2/pages"
-        params = {"space-id": space, "limit": 100, "body-format": "none"}
+        params = {"space-id": self._space_id(s, base, space), "limit": 100,
+                  "status": "current"}
         while cursor:
             resp = s.get(cursor, params=params, timeout=_TIMEOUT_S)
             resp.raise_for_status()

@@ -45,6 +45,29 @@ def skill_dir(domain: str, kind: str = "knowledge") -> Path:
         else (SKILLS_ROOT / slug)
 
 
+def _sync_frontmatter_version(skill_md: str, version: int) -> str:
+    """Keep `version:` in SKILL.md's frontmatter equal to metadata.json's.
+
+    An edit through PUT rewrites the markdown verbatim while `write_skill` bumps the
+    metadata version, so the drawer used to render a `v2` chip directly above
+    `version: 1` in the frontmatter. Only the first frontmatter block is touched, and
+    a skill with no frontmatter is returned untouched.
+    """
+    if not skill_md.startswith("---"):
+        return skill_md
+    end = skill_md.find("\n---", 3)
+    if end == -1:
+        return skill_md
+    head, rest = skill_md[:end], skill_md[end:]
+    # `[ \t]` and the lookahead, not `\s*$`: `\s` would swallow the `\r` of a CRLF
+    # file (this repo is checked out CRLF on Windows) and the newline that follows,
+    # deleting the blank line after the frontmatter.
+    pattern = r"(?m)^(version:)[ \t]*\d+[ \t]*(?=\r?$)"
+    if re.search(pattern, head):
+        head = re.sub(pattern, rf"\g<1> {version}", head)
+    return head + rest
+
+
 def write_skill(domain: str, skill_md: str, metadata: dict) -> str:
     """Write SKILL.md + metadata.json; bump `version` if the folder already exists. -> path."""
     kind = "capability" if metadata.get("type") == "capability" else "knowledge"
@@ -54,6 +77,7 @@ def write_skill(domain: str, skill_md: str, metadata: dict) -> str:
         metadata["version"] = int(previous.get("version", 1)) + 1
     metadata.setdefault("version", 1)
     dest.mkdir(parents=True, exist_ok=True)
+    skill_md = _sync_frontmatter_version(skill_md, metadata["version"])
     (dest / SKILL_FILE).write_text(skill_md if skill_md.endswith("\n") else skill_md + "\n",
                                   encoding="utf-8")
     (dest / META_FILE).write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n",

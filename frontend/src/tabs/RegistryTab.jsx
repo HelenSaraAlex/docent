@@ -76,9 +76,27 @@ export default function RegistryTab({ highlight, clearHighlight }) {
   };
 
   // Editing a capability skill needs its markdown, which the grid doesn't carry.
-  const openEditor = async (meta) => {
-    const entry = loaded?.metadata?.domain === meta.domain ? loaded : await load(meta.domain);
-    setEditing({ mode: "edit", initial: meta, skillMd: entry?.skill_md ?? "" });
+  const openEditor = async (meta, opts = {}) => {
+    // Deleting needs no markdown, so don't make the drawer wait on a SKILL.md fetch —
+    // that pause is visible on stage.
+    const cached = loaded?.metadata?.domain === meta.domain ? loaded : null;
+    if (opts.focusDelete) {
+      setEditing({ mode: "edit", initial: meta, skillMd: cached?.skill_md ?? "",
+                   armDelete: true });
+      if (!cached) {
+        // Fetch the markdown anyway, without blocking the drawer: if the user changes
+        // their mind and edits instead of deleting, the textarea must not be empty.
+        load(meta.domain).then((entry) => setEditing((cur) => (
+          cur && cur.initial?.domain === meta.domain
+            ? { ...cur, skillMd: entry?.skill_md ?? "" }
+            : cur
+        ))).catch(() => {});
+      }
+      return;
+    }
+    const entry = cached ?? await load(meta.domain);
+    setEditing({ mode: "edit", initial: meta, skillMd: entry?.skill_md ?? "",
+                 armDelete: false });
   };
 
   const afterWrite = (res, message) => {
@@ -260,6 +278,14 @@ export default function RegistryTab({ highlight, clearHighlight }) {
               <button className="ghost" onClick={() => openEditor(selected)}>
                 {selected.type === "capability" ? "Edit" : "Edit metadata"}
               </button>
+              {/* Contract-side ask: Edit (capability) AND Delete (both types) reachable
+                  from the detail drawer. Delete opens the same editor drawer, where the
+                  two-step inline confirm lives — never window.confirm, which blocks the
+                  tab and reads as a crash on stage. */}
+              <button className="ghost" style={{ color: "var(--red)", borderColor: "var(--red)" }}
+                      onClick={() => openEditor(selected, { focusDelete: true })}>
+                Delete…
+              </button>
               {loaded?.skill_md && (
                 <button
                   className="ghost"
@@ -297,6 +323,7 @@ export default function RegistryTab({ highlight, clearHighlight }) {
           mode={editing.mode}
           initial={editing.initial}
           skillMd={editing.skillMd}
+          armDelete={editing.armDelete}
           onClose={() => setEditing(null)}
           onSaved={(res) => afterWrite(
             res,

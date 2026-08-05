@@ -46,19 +46,8 @@
   {
     "name": "change-impact-analysis",
     "type": "capability",
-    "domain": "workflows",
-    "description": "Given two versions of a knowledge base, find what changed and which downstream documents are affected.",
-    "source_document": "",
-    "source_checksum": "",
-    "stale": false,
-    "tags": [
-      "workflow",
-      "impact",
-      "diff"
-    ],
-    "concept_count": 9,
-    "created_at": "2026-08-04T12:05:00Z",
-    "version": 1,
+    "domain": "change-impact-analysis",
+    "description": "Given a changed policy, find the required design changes in a product knowledge base, with dual citations and human review.",
     "requires_tools": [
       "compress_document",
       "query_document",

@@ -250,8 +250,13 @@ export default function ImpactTab({ documents, docsLoading, seed, clearSeed }) {
                           </div>
                           {(r.evidence_citations ?? []).length === 0 && (
                             <div className="evidence muted small">
-                              No supporting excerpt was retrieved — that is why this row is
-                              <strong> unclear</strong> rather than impacted.
+                              No supporting excerpt was retrieved from the target document.
+                              {r.status === "unclear"
+                                ? <> That is why this row is <strong>unclear</strong> rather
+                                    than impacted — absence of evidence is not absence of
+                                    impact.</>
+                                : <> This row was judged <strong>{r.status}</strong> without
+                                    retrieved evidence; treat it as unverified.</>}
                             </div>
                           )}
                           {(r.evidence_citations ?? []).map((c, i) => (

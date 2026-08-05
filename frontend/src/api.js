@@ -91,8 +91,28 @@ async function call(path, { method = "GET", body, mock, mockDelay = 400 } = {}) 
   });
   // Error convention (contract §8): non-2xx returns {"detail": "..."} — render it.
   const data = await res.json().catch(() => ({ detail: res.statusText }));
-  if (!res.ok) throw new Error(data?.detail ?? `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(detailToMessage(data, res.status));
   return data;
+}
+
+/**
+ * §8's error convention is `{"detail": "<string>"}` and every hand-written route
+ * honours it. FastAPI's own request-validation failures (422) do not: `detail` is
+ * an array of `{loc, msg, type}` objects, and throwing that raw puts
+ * "[object Object]" on screen. Flatten it into something a human can act on.
+ */
+function detailToMessage(data, status) {
+  const d = data?.detail;
+  if (typeof d === "string" && d) return d;
+  if (Array.isArray(d)) {
+    const parts = d.map((e) => {
+      const field = Array.isArray(e?.loc) ? e.loc.filter((x) => x !== "body").join(".") : "";
+      return [field, e?.msg].filter(Boolean).join(": ");
+    }).filter(Boolean);
+    if (parts.length) return `Invalid request — ${parts.join("; ")}`;
+  }
+  if (d && typeof d === "object") return JSON.stringify(d);
+  return `HTTP ${status}`;
 }
 
 export const api = {

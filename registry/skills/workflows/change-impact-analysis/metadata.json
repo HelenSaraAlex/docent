@@ -4,6 +4,7 @@
   "domain": "change-impact-analysis",
   "description": "Given a changed policy, find the required design changes in a product knowledge base, with dual citations and human review.",
   "requires_tools": [
+    "analyze_impact",
     "compress_document",
     "query_document",
     "validate_document",
@@ -23,5 +24,9 @@
   ],
   "concept_count": 0,
   "created_at": "2026-08-04T09:00:00Z",
-  "version": 1
+  "version": 1,
+  "audience": [
+    "all"
+  ],
+  "updated_at": "2026-08-05T09:00:00Z"
 }

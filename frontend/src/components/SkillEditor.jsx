@@ -17,7 +17,7 @@ import { Notice, Spinner } from "./ui.jsx";
  *    skill silently stops matching the document it claims to describe.
  */
 export default function SkillEditor({ mode = "create", initial = null, skillMd = "",
-                                      onSaved, onDeleted, onClose }) {
+                                      armDelete = false, onSaved, onDeleted, onClose }) {
   const isEdit = mode === "edit";
   const type = initial?.type ?? "capability";
   const isKnowledge = type === "knowledge";
@@ -33,10 +33,16 @@ export default function SkillEditor({ mode = "create", initial = null, skillMd =
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Arrived via the drawer's "Delete…" button: that click IS step one of the two-step
+  // confirm, so the next click is "Confirm delete" rather than a third one.
+  const [confirmDelete, setConfirmDelete] = useState(Boolean(armDelete));
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => { setMd(skillMd ?? ""); }, [skillMd]);
+  // The drawer can already be mounted when "Delete…" is clicked, and a useState
+  // initializer only runs on mount — without this the arm silently does nothing and the
+  // user needs a third click.
+  useEffect(() => { if (armDelete) setConfirmDelete(true); }, [armDelete, initial?.domain]);
 
   const slug = useMemo(() => slugify(domain), [domain]);
   const canSave = isEdit
