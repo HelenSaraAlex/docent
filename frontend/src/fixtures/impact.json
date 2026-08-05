@@ -1,22 +1,119 @@
 {
   "base_document_id": "bbb222",
-  "base_title": "Compliance Checklist",
-  "target_document_id": "aaa111",
-  "target_title": "Payments Policy V3",
+  "base_title": "Compliance Checklist (rev. August)",
+  "target_document_id": "",
+  "target_title": "payments-design",
+  "target_kb": {
+    "domain": "payments-design",
+    "name": "payments-design",
+    "description": "Product design knowledge base for the payments platform: initiation, screening, approval, settlement and returns.",
+    "document_ids": ["aaa111", "ccc333", "ddd444"],
+    "documents": [
+      { "document_id": "aaa111", "title": "Payments Policy V3", "domain": "payments-design", "unit_count": 128, "created_at": "2026-08-04T09:12:41Z" },
+      { "document_id": "ccc333", "title": "Payments Platform Design Spec", "domain": "payments-design", "unit_count": 214, "created_at": "2026-08-03T16:02:18Z" },
+      { "document_id": "ddd444", "title": "Beneficiary Onboarding Runbook", "domain": "payments-design", "unit_count": 61, "created_at": "2026-08-02T11:40:55Z" }
+    ]
+  },
   "summary": {
-    "total": 4,
+    "total": 5,
+    "contradicts": 1,
     "impacted": 2,
     "unclear": 1,
-    "no_change": 1
+    "no_change": 1,
+    "modules": 4
   },
   "notes": [
     "no prior version available; treated all typed units as changes"
   ],
+  "modules": [
+    {
+      "module": "Payment Approval Limits",
+      "status": "contradicts",
+      "severity": "high",
+      "change_count": 1,
+      "contradicts": 1,
+      "impacted": 0,
+      "unclear": 0,
+      "documents": ["Payments Platform Design Spec"],
+      "sections": ["7 > 7.1"],
+      "required_changes": [
+        "Lower the dual-approval threshold from 50,000 EUR to 25,000 EUR in the approval matrix and in the limit configuration it documents."
+      ],
+      "change_unit_ids": ["7f1c0a9e4b2d8351"]
+    },
+    {
+      "module": "Beneficiary Data Capture",
+      "status": "impacted",
+      "severity": "high",
+      "change_count": 1,
+      "contradicts": 0,
+      "impacted": 1,
+      "unclear": 0,
+      "documents": ["Payments Platform Design Spec", "Beneficiary Onboarding Runbook"],
+      "sections": ["3 > 3.2", "2 > 2.1"],
+      "required_changes": [
+        "Make beneficiary postal address a mandatory field on the payment initiation form for cross-border payments above 10,000 EUR."
+      ],
+      "change_unit_ids": ["18e58f841e38da16"]
+    },
+    {
+      "module": "Sanctions Screening",
+      "status": "impacted",
+      "severity": "high",
+      "change_count": 1,
+      "contradicts": 0,
+      "impacted": 1,
+      "unclear": 0,
+      "documents": ["Payments Platform Design Spec"],
+      "sections": ["4 > 4.1"],
+      "required_changes": [
+        "Add a re-screening step triggered by any beneficiary-detail amendment after the initial sanctions check."
+      ],
+      "change_unit_ids": ["b65695db088dae74"]
+    },
+    {
+      "module": "Returns And Callbacks",
+      "status": "unclear",
+      "severity": "medium",
+      "change_count": 1,
+      "contradicts": 0,
+      "impacted": 0,
+      "unclear": 1,
+      "documents": ["Payments Policy V3"],
+      "sections": ["6 > 6.2"],
+      "required_changes": [
+        "Review manually — § 4 could not be assessed from the knowledge base's own wording."
+      ],
+      "change_unit_ids": ["9a2c114d55f0ab33"]
+    }
+  ],
   "rows": [
+    {
+      "change_unit_id": "7f1c0a9e4b2d8351",
+      "change_section_path": "3",
+      "change_text": "Payments above 25,000 EUR require dual approval before release.",
+      "module": "Payment Approval Limits",
+      "status": "contradicts",
+      "severity": "high",
+      "required_change": "Lower the dual-approval threshold from 50,000 EUR to 25,000 EUR in the approval matrix and in the limit configuration it documents.",
+      "explanation": "The design states dual approval applies \"above 50,000 EUR\"; the updated checklist sets the same control at 25,000 EUR, so the two thresholds cannot both hold.",
+      "evidence_citations": [
+        {
+          "unit_id": "5c2b7fe1a0994d13",
+          "document_id": "ccc333",
+          "document_title": "Payments Platform Design Spec",
+          "section_path": "7 > 7.1",
+          "heading": "7.1 Approval matrix",
+          "snippet": "Payments above 50,000 EUR require a second approver; below that threshold a single authorised maker may release the payment.",
+          "score": 0.89
+        }
+      ]
+    },
     {
       "change_unit_id": "18e58f841e38da16",
       "change_section_path": "1",
       "change_text": "All cross-border payments above 10,000 EUR must record the beneficiary's full postal address in the payment record.",
+      "module": "Beneficiary Data Capture",
       "status": "impacted",
       "severity": "high",
       "required_change": "Make beneficiary postal address a mandatory field on the payment initiation form for cross-border payments above 10,000 EUR.",
@@ -24,10 +121,21 @@
       "evidence_citations": [
         {
           "unit_id": "41669f04d231aaa0",
+          "document_id": "ccc333",
+          "document_title": "Payments Platform Design Spec",
           "section_path": "3 > 3.2",
           "heading": "3.2 Beneficiary data",
           "snippet": "Beneficiary address is captured where the customer supplies it but is not a mandatory field in the payment initiation form.",
           "score": 0.88
+        },
+        {
+          "unit_id": "9b0d51c7742ea6f8",
+          "document_id": "ddd444",
+          "document_title": "Beneficiary Onboarding Runbook",
+          "section_path": "2 > 2.1",
+          "heading": "2.1 Collecting beneficiary details",
+          "snippet": "Collect name, account identifier and bank identifier. Address is optional and may be added later by the operations team.",
+          "score": 0.74
         }
       ]
     },
@@ -35,6 +143,7 @@
       "change_unit_id": "b65695db088dae74",
       "change_section_path": "2",
       "change_text": "Sanctions screening must be repeated whenever beneficiary details are amended after initial screening.",
+      "module": "Sanctions Screening",
       "status": "impacted",
       "severity": "high",
       "required_change": "Add a re-screening step triggered by any beneficiary-detail amendment after the initial sanctions check.",
@@ -42,17 +151,12 @@
       "evidence_citations": [
         {
           "unit_id": "d6f326e8ef9719c1",
+          "document_id": "ccc333",
+          "document_title": "Payments Platform Design Spec",
           "section_path": "4 > 4.1",
           "heading": "4.1 Sanctions screening",
           "snippet": "All payment instructions are screened against the applicable sanctions lists before release.",
           "score": 0.72
-        },
-        {
-          "unit_id": "71e110c5a20744db",
-          "section_path": "5 > 5.2",
-          "heading": "5.2 Audit trail",
-          "snippet": "Every state change on a payment — capture, amendment, screening decision, approval, release, return — is written to an append-only audit log.",
-          "score": 0.64
         }
       ]
     },
@@ -60,13 +164,16 @@
       "change_unit_id": "9a2c114d55f0ab33",
       "change_section_path": "4",
       "change_text": "Rejected payments must include a machine-readable rejection reason code in the callback payload.",
+      "module": "Returns And Callbacks",
       "status": "unclear",
       "severity": "medium",
       "required_change": "",
-      "explanation": "No excerpt in the design document describes the callback payload's structure, so whether a reason code is present cannot be determined from this document alone.",
+      "explanation": "No excerpt in the knowledge base describes the callback payload's structure, so whether a reason code is present cannot be determined from the documents retrieved.",
       "evidence_citations": [
         {
           "unit_id": "e417c675ea1eb557",
+          "document_id": "aaa111",
+          "document_title": "Payments Policy V3",
           "section_path": "6 > 6.2",
           "heading": "6.2 Returns and cancellations",
           "snippet": "Where a payment is rejected by the beneficiary bank, the funds are returned to the originating account without undue delay and the customer is notified through their initiating channel.",
@@ -78,6 +185,7 @@
       "change_unit_id": "c0ab2bfdef02a9e3",
       "change_section_path": "5",
       "change_text": "Every state change on a payment must be written to an append-only audit log.",
+      "module": "Audit Trail",
       "status": "no_change",
       "severity": "low",
       "required_change": "",
@@ -85,6 +193,8 @@
       "evidence_citations": [
         {
           "unit_id": "71e110c5a20744db",
+          "document_id": "ccc333",
+          "document_title": "Payments Platform Design Spec",
           "section_path": "5 > 5.2",
           "heading": "5.2 Audit trail",
           "snippet": "Every state change on a payment — capture, amendment, screening decision, approval, release, return — is written to an append-only audit log that cannot be modified or deleted.",
@@ -94,11 +204,11 @@
     }
   ],
   "token_usage": {
-    "prompt_tokens": 2380,
-    "completion_tokens": 410,
-    "total": 2790
+    "prompt_tokens": 3120,
+    "completion_tokens": 540,
+    "total": 3660
   },
   "timing_ms": {
-    "total": 5480.2
+    "total": 6120.4
   }
 }

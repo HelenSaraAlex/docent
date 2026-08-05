@@ -31,6 +31,7 @@ import updateMock from "./fixtures/registry_update.json";
 import deleteSkillMock from "./fixtures/registry_delete.json";
 import impactMock from "./fixtures/impact.json";
 import sourcesMock from "./fixtures/sources.json";
+import kbsMock from "./fixtures/kbs.json";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000/api";
 export const MOCK = import.meta.env.VITE_MOCK === "1";
@@ -181,10 +182,17 @@ export const api = {
   deleteSkill: (domain) =>
     call(`/registry/skills/${domain}`, { method: "DELETE", mock: deleteSkillMock, mockDelay: 350 }),
 
+  // --- knowledge bases (B) ------------------------------------------------- //
+  // A knowledge base IS a published knowledge skill; /kbs resolves each one to the
+  // ingested documents it covers, which is what the impact fan-out needs.
+  kbs: () => call("/kbs", { mock: kbsMock, mockDelay: 250 }),
+  kb: (domain) => call(`/kbs/${domain}`, { mock: kbsMock[0], mockDelay: 250 }),
+
   // --- impact analysis (B) ------------------------------------------------ //
-  // body: {base_document_id, target_document_id, max_units?}
-  // base   = the CHANGED policy we read change units FROM
-  // target = the design/product KB we retrieve evidence from and judge
+  // body: {base_document_id, target_kb, max_units?, changed_unit_ids?}
+  // base      = the NEW OR UPDATED document we read change units FROM
+  // target_kb = the knowledge base we retrieve evidence from and judge
+  // `target_document_id` is still accepted for the pre-KB single-document form.
   impact: (body) =>
     call("/impact", { method: "POST", body, mock: impactMock, mockDelay: 1600 }),
 

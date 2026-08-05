@@ -289,28 +289,47 @@ def main() -> int:
     if True:
         report = impact_service.analyze_impact(edited_doc, target, max_units=4)
         top = {"base_document_id", "base_title", "target_document_id", "target_title",
-               "summary", "notes", "rows", "token_usage", "timing_ms"}
+               "target_kb", "summary", "notes", "modules", "rows", "token_usage",
+               "timing_ms"}
         check("§5.3 top-level shape", top <= set(report), f"{sorted(set(report) - top)} extra")
         check("a full scan of a wiki-style page still produces rows",
               len(report["rows"]) > 0,
               f"{len(report['rows'])} rows; notes={report['notes']}")
         check("summary counts add up",
               report["summary"]["total"] == len(report["rows"])
-              == sum(report["summary"][k] for k in ("impacted", "unclear", "no_change")),
+              == sum(report["summary"][k]
+                     for k in ("contradicts", "impacted", "unclear", "no_change")),
               json.dumps(report["summary"]))
-        row_keys = {"change_unit_id", "change_section_path", "change_text", "status",
-                    "severity", "required_change", "explanation", "evidence_citations"}
+        row_keys = {"change_unit_id", "change_section_path", "change_text", "module",
+                    "status", "severity", "required_change", "explanation",
+                    "evidence_citations"}
         check("§5.3 row shape", all(row_keys <= set(r) for r in report["rows"]))
         check("full scan is declared as a full scan, never as a delta",
               any("no prior version" in n for n in report["notes"]), str(report["notes"]))
-        check("no row claims no_change without evidence",
-              not any(r["status"] == "no_change" and not r["evidence_citations"]
+        check("no row claims no_change or contradicts without evidence",
+              not any(r["status"] in ("no_change", "contradicts")
+                      and not r["evidence_citations"]
                       for r in report["rows"]))
+        check("every contradiction is high severity",
+              all(r["severity"] == "high"
+                  for r in report["rows"] if r["status"] == "contradicts"))
         check("no_change rows are severity low",
               all(r["severity"] == "low" for r in report["rows"] if r["status"] == "no_change"))
-        order = ["impacted", "unclear", "no_change"]
+        order = ["contradicts", "impacted", "unclear", "no_change"]
         idx = [order.index(r["status"]) for r in report["rows"]]
-        check("rows sorted impacted -> unclear -> no_change", idx == sorted(idx), str(idx))
+        check("rows sorted contradicts -> impacted -> unclear -> no_change",
+              idx == sorted(idx), str(idx))
+
+        # the module roll-up is the tabular answer the UI renders
+        check("modules roll up every actionable row",
+              sum(m["change_count"] for m in report["modules"])
+              == sum(1 for r in report["rows"] if r["status"] != "no_change"),
+              json.dumps([m["module"] for m in report["modules"]]))
+        check("every module names a required change",
+              all(m["required_changes"] for m in report["modules"]))
+        check("modules sorted worst-status first",
+              [order.index(m["status"]) for m in report["modules"]]
+              == sorted(order.index(m["status"]) for m in report["modules"]))
 
         # the delta path: pass the ids the refresh reported
         delta_ids = (changed.get("changed_unit_ids") or [])[:2]

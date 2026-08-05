@@ -55,7 +55,8 @@ FAILED: dict[str, str] = {}
 
 for mod, name in [("documents", "documents"), ("query", "query"), ("validation", "validation"),
                   ("skills", "skills"), ("registry", "registry"),
-                  ("impact", "impact"), ("sources", "sources")]:
+                  ("impact", "impact"), ("sources", "sources"),
+                  ("kbs", "kbs")]:
     try:
         m = importlib.import_module(f"backend.routes.{mod}")
         app.include_router(m.router, prefix="/api")

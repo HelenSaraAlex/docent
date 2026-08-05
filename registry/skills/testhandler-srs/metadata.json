@@ -1,0 +1,16 @@
+{
+  "name": "testhandler-srs",
+  "description": "Knowledge compiled from \"Testhandler Srs\".",
+  "tags": [],
+  "audience": [
+    "all"
+  ],
+  "concept_count": 34,
+  "type": "knowledge",
+  "domain": "testhandler-srs",
+  "source_document": "8f36d2d05c21",
+  "source_checksum": "8f36d2d05c214b064a934d7ac5b47245ae843b021c1fb0a5e094f827ee6863fb",
+  "created_at": "2026-08-05T14:47:23Z",
+  "updated_at": "2026-08-05T14:47:23Z",
+  "version": 1
+}

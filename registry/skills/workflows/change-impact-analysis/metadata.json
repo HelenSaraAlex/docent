@@ -2,16 +2,17 @@
   "name": "change-impact-analysis",
   "type": "capability",
   "domain": "change-impact-analysis",
-  "description": "Given a changed policy, find the required design changes in a product knowledge base, with dual citations and human review.",
+  "description": "Given a document added to or updated in a knowledge base, find the affected modules and required changes — contradictions first — with dual citations and human review.",
   "requires_tools": [
     "analyze_impact",
+    "list_knowledge_bases",
     "compress_document",
     "query_document",
     "validate_document",
     "generate_skill"
   ],
   "operates_on": [
-    "any two registered knowledge bases"
+    "one changed document against one registered knowledge base"
   ],
   "source_document": "",
   "source_checksum": "",
@@ -20,13 +21,14 @@
     "impact",
     "policy",
     "compliance",
-    "traceability"
+    "traceability",
+    "knowledge-base"
   ],
   "concept_count": 0,
   "created_at": "2026-08-04T09:00:00Z",
-  "version": 1,
+  "version": 2,
   "audience": [
     "all"
   ],
-  "updated_at": "2026-08-05T09:00:00Z"
+  "updated_at": "2026-08-05T12:00:00Z"
 }

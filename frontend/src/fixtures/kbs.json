@@ -1,0 +1,56 @@
+[
+  {
+    "domain": "payments-design",
+    "name": "payments-design",
+    "description": "Product design knowledge base for the payments platform: initiation, screening, approval, settlement and returns.",
+    "version": 3,
+    "source_document": "aaa111",
+    "documents": [
+      {
+        "document_id": "aaa111",
+        "title": "Payments Policy V3",
+        "domain": "payments-design",
+        "unit_count": 128,
+        "created_at": "2026-08-04T09:12:41Z"
+      },
+      {
+        "document_id": "ccc333",
+        "title": "Payments Platform Design Spec",
+        "domain": "payments-design",
+        "unit_count": 214,
+        "created_at": "2026-08-03T16:02:18Z"
+      },
+      {
+        "document_id": "ddd444",
+        "title": "Beneficiary Onboarding Runbook",
+        "domain": "payments-design",
+        "unit_count": 61,
+        "created_at": "2026-08-02T11:40:55Z"
+      }
+    ],
+    "document_ids": ["aaa111", "ccc333", "ddd444"],
+    "notes": [],
+    "document_count": 3,
+    "unit_count": 403
+  },
+  {
+    "domain": "swift-mt103",
+    "name": "swift-mt103",
+    "description": "SWIFT MT103 message construction and validation rules.",
+    "version": 1,
+    "source_document": "fixsample001",
+    "documents": [
+      {
+        "document_id": "fixsample001",
+        "title": "SWIFT MT103 Field Reference",
+        "domain": "swift-mt103",
+        "unit_count": 96,
+        "created_at": "2026-08-04T10:22:10Z"
+      }
+    ],
+    "document_ids": ["fixsample001"],
+    "notes": [],
+    "document_count": 1,
+    "unit_count": 96
+  }
+]

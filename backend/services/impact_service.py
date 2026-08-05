@@ -2,25 +2,48 @@
 80% a re-shoot of `validation_service.py`.
 
 DIRECTION (deliberately named to be unambiguous, same discipline as validation):
-  base_document_id   -- the doc we READ CHANGED units FROM (the changed policy)
-  target_document_id -- the doc we RETRIEVE EVIDENCE FROM and judge (the design /
-                         product KB — the thing that may now be out of date)
+  base_document_id -- the doc we READ CHANGED units FROM (the new or updated document)
+  target KB        -- the KNOWLEDGE BASE we retrieve evidence from and judge (the
+                      existing body of design / product / policy knowledge that may now
+                      be out of date, or may now be contradicted)
 
-Unlike `validate`, the question is not "is this compliant" but "what has to
-change": a unit here is `impacted`, `no_change`, or `unclear` — never
-"violation"/"compliant". `unclear` carries the guarantee contract §5.3 states, which
-is the OPPOSITE of validation's: absence of evidence is not absence of impact, so a
-change with no relevant target excerpt is `unclear` — never `no_change`. Enforced in
-`_row`, not merely requested in the prompt.
+The target is a knowledge base, not a single document: a KB is a published knowledge
+skill in the registry (`kb_service`), so "what does this change break?" is asked against
+everything the organisation has compiled on that domain, and evidence can be retrieved
+from any member document in one scoped vector query. A caller that still passes a single
+`target_document_id` gets a one-document KB — same code path, no second pipeline.
+
+Unlike `validate`, the question is not "is this compliant" but "what has to change": a
+unit here is `contradicts`, `impacted`, `no_change`, or `unclear` — never
+"violation"/"compliant".
+
+  contradicts -- the KB already states something the change directly conflicts with; both
+                 cannot be true at once, so one of them has to be rewritten. This is the
+                 case the update/add flow exists to catch and it is ranked above
+                 `impacted` everywhere.
+  impacted    -- no direct conflict, but the KB must change (or is silent where the
+                 change now requires something explicit).
+
+`unclear` carries the guarantee contract §5.3 states, which is the OPPOSITE of
+validation's: absence of evidence is not absence of impact, so a change with no relevant
+KB excerpt is `unclear` — never `no_change`, and never `contradicts` (you cannot
+contradict wording you never retrieved). Enforced in `_row`, not merely requested in the
+prompt.
+
+Rows are additionally rolled up into `modules`: the affected areas of the knowledge base,
+named by the judge from the evidence it actually read. `modules` is the tabular answer —
+one row per affected module with its required changes — and `rows` is the audit trail
+underneath it.
 """
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from backend.models.core import ContentType, DocumentManifest, SemanticUnit, iter_units
-from backend.services import manifest_store
+from backend.services import kb_service, manifest_store
 from backend.services.query_service import SNIPPET_CHARS, Timer
 from embeddings.base import get_provider
 from llm import claude_client
@@ -33,31 +56,48 @@ FALLBACK_MAX_UNITS = 8      # cap for the untyped-document fallback in select_ch
 CHANGE_TYPES = (ContentType.VALIDATION_RULE, ContentType.EXCEPTION,
                 ContentType.SPECIFICATION, ContentType.DEFINITION)
 MAX_WORKERS = 4
-EVIDENCE_TOP_N = 5
+EVIDENCE_TOP_N = 6          # a KB spans several documents; one more slot than single-doc
 NO_PRIOR_VERSION_NOTE = "no prior version available; treated all typed units as changes"
 
-STATUS_ORDER = {"impacted": 0, "unclear": 1, "no_change": 2}
+STATUS_ORDER = {"contradicts": 0, "impacted": 1, "unclear": 2, "no_change": 3}
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 VALID_STATUS = set(STATUS_ORDER)
 VALID_SEVERITY = set(SEVERITY_ORDER)
+ACTIONABLE = ("contradicts", "impacted")
 
-JUDGE_SYSTEM = """You assess whether a design document's current content already accounts for a \
-changed policy unit, using ONLY the excerpts provided.
+UNNAMED_MODULE = "Unattributed"
+MODULE_NAME_CHARS = 60
+
+JUDGE_SYSTEM = """You assess whether an existing knowledge base still holds after a new or \
+updated document changed something, using ONLY the excerpts provided.
 
 Decide:
-- "impacted"  — an excerpt describes design that no longer satisfies the policy unit, or is
-                silent where the policy now requires something explicit
-- "no_change" — an excerpt already satisfies it
-- "unclear"   — the excerpts do not address it. Use this rather than guessing; absence of
-                evidence is NOT absence of impact.
+- "contradicts" — an excerpt states something the changed unit directly conflicts with:
+                  both cannot be true at the same time (a different threshold, deadline,
+                  owner, rule or definition for the same thing). Requires an excerpt you
+                  can point at.
+- "impacted"    — no direct conflict, but an excerpt describes something that no longer
+                  satisfies the changed unit, or is silent where the change now requires
+                  something explicit.
+- "no_change"   — an excerpt already satisfies it.
+- "unclear"     — the excerpts do not address it. Use this rather than guessing; absence
+                  of evidence is NOT absence of impact.
+
+Also name the affected MODULE: the product / design / policy area the excerpts belong to,
+as a person on the team would refer to it (e.g. "Beneficiary Data Capture", "Sanctions
+Screening", "Audit Trail"). Derive it from the excerpt headings and content — 2-4 words,
+Title Case, no document names, no section numbers. Use the SAME name for excerpts that
+belong to the same area. Empty string only when there are no excerpts.
 
 Return JSON: {"status": "...", "severity": "high"|"medium"|"low",
-              "required_change": "<the concrete design change, imperative, <=2 sentences, or \
-empty string when no_change>",
-              "explanation": "<=2 sentences quoting the decisive wording>",
+              "module": "<the affected module, 2-4 words, or empty string>",
+              "required_change": "<the concrete change the knowledge base needs, \
+imperative, <=2 sentences, or empty string when no_change>",
+              "explanation": "<=2 sentences quoting the decisive wording from both sides>",
               "cited": [<excerpt numbers you relied on>]}
-severity: high when the policy unit is mandatory ("must"/"shall") and unmet; medium when partial
-or unclear on a mandatory unit; low otherwise."""
+severity: high for any contradiction, and when the changed unit is mandatory \
+("must"/"shall") and unmet; medium when partial or unclear on a mandatory unit; low \
+otherwise."""
 
 
 # --------------------------------------------------------------------------- #
@@ -69,7 +109,10 @@ def select_changes(manifest: DocumentManifest, max_units: int,
                     ) -> tuple[list[SemanticUnit], list[str]]:
     """changed_unit_ids (from a source refresh) wins: that is a true delta, so it
     carries NO notes. Otherwise every typed unit, with a note that a full scan was
-    substituted for a delta — never silently pretend a full scan IS a delta."""
+    substituted for a delta — never silently pretend a full scan IS a delta.
+
+    A brand-new document added to a knowledge base has no delta by definition, so it
+    lands on the full-scan path and the note says so."""
     units = iter_units(manifest)
     if changed_unit_ids:
         wanted = set(changed_unit_ids)
@@ -121,21 +164,26 @@ def _meta(h: Hit, key: str) -> str:
 
 
 def _evidence_block(i: int, h: Hit) -> str:
-    return f"[{i}] (§ {_meta(h, 'section_path')} | {_meta(h, 'heading')}) {h.content}"
+    # The document title is part of the block now: a KB spans several documents, and a
+    # judge that cannot tell them apart writes explanations that cite the wrong one.
+    return (f"[{i}] ({_meta(h, 'document_title') or _meta(h, 'document_id')} "
+            f"| § {_meta(h, 'section_path')} | {_meta(h, 'heading')}) {h.content}")
 
 
-def _judge_prompt(change: SemanticUnit, base_title: str, target_title: str,
+def _judge_prompt(change: SemanticUnit, base_title: str, kb_name: str,
                    evidence: list[Hit]) -> str:
     blocks = "\n".join(_evidence_block(i, h) for i, h in enumerate(evidence, 1)) \
-        or "(no excerpt in the target document was relevant to this change)"
-    return (f'CHANGED POLICY UNIT (from "{base_title}", § {change.section_path}):\n'
+        or "(no excerpt in the knowledge base was relevant to this change)"
+    return (f'CHANGED / NEW UNIT (from "{base_title}", § {change.section_path}):\n'
             f'{change.content}\n\n'
-            f'CURRENT DESIGN EXCERPTS (from "{target_title}"):\n{blocks}')
+            f'EXISTING KNOWLEDGE BASE EXCERPTS ("{kb_name}"):\n{blocks}')
 
 
 def _citation(h: Hit) -> dict:
     return {
         "unit_id": h.unit_id,
+        "document_id": _meta(h, "document_id"),
+        "document_title": _meta(h, "document_title"),
         "section_path": _meta(h, "section_path"),
         "heading": _meta(h, "heading"),
         "snippet": h.content[:SNIPPET_CHARS].strip(),
@@ -143,23 +191,58 @@ def _citation(h: Hit) -> dict:
     }
 
 
-def _coerce(verdict: Any) -> tuple[str, str, str, str, list[int]]:
+def _clean_module(raw: Any) -> str:
+    """Trim the judge's module name to something a table column can hold.
+
+    Names are free text from a model, so they are normalised here and nowhere else —
+    grouping happens on `_module_key`, which casefolds this result.
+    """
+    name = " ".join(str(raw or "").split())
+    name = name.strip(" .:-–—\"'")
+    if len(name) > MODULE_NAME_CHARS:
+        name = name[:MODULE_NAME_CHARS].rstrip() + "…"
+    return name
+
+
+def _module_key(name: str) -> str:
+    return " ".join(name.split()).casefold()
+
+
+def _fallback_module(evidence: list[Hit]) -> str:
+    """When the judge names nothing, name the module after the best-scoring excerpt.
+
+    Heading first, then the root of its section path, then the document title — always
+    something a reviewer can navigate to, never a blank cell.
+    """
+    if not evidence:
+        return UNNAMED_MODULE
+    top = evidence[0]
+    heading = _meta(top, "heading").strip()
+    if heading:
+        return _clean_module(heading)
+    root = _meta(top, "section_path").split(">")[0].strip()
+    title = _meta(top, "document_title").strip()
+    return _clean_module(f"{title} {root}".strip()) or UNNAMED_MODULE
+
+
+def _coerce(verdict: Any) -> tuple[str, str, str, str, str, list[int]]:
     if not isinstance(verdict, dict):
         raise ValueError(f"judge returned {type(verdict).__name__}, expected object")
     status = str(verdict.get("status", "")).strip().lower()
     if status not in VALID_STATUS:
-        status = "unclear"                          # never guess impacted or no_change
+        status = "unclear"                          # never guess a decided status
     severity = str(verdict.get("severity", "")).strip().lower()
     if severity not in VALID_SEVERITY:
         severity = "low" if status == "no_change" else "medium"
     required_change = str(verdict.get("required_change", "")).strip()
+    module = _clean_module(verdict.get("module"))
     cited = [int(c) for c in (verdict.get("cited") or []) if str(c).strip().lstrip("-").isdigit()]
     explanation = str(verdict.get("explanation", "")).strip() or "no explanation returned"
-    return status, severity, required_change, explanation, cited
+    return status, severity, module, required_change, explanation, cited
 
 
 def _row(change: SemanticUnit, evidence: list[Hit], status: str, severity: str,
-          required_change: str, explanation: str, cited: list[int]) -> dict:
+          module: str, required_change: str, explanation: str, cited: list[int]) -> dict:
     picked = [h for i, h in enumerate(evidence, 1) if i in set(cited)] or evidence
     if status == "unclear" and not cited:
         picked = evidence                            # show what we looked at, even inconclusive
@@ -167,17 +250,24 @@ def _row(change: SemanticUnit, evidence: list[Hit], status: str, severity: str,
     # Contract §5.3, enforced here rather than only asked for in the prompt:
     # "No relevant target section => `unclear`, never `no_change` — absence of
     # evidence is not absence of impact." A model that answers `no_change` off an
-    # empty excerpt list is asserting compliance it never saw.
-    if not evidence and status == "no_change":
-        status, severity = "unclear", "medium"
-        explanation = ("no excerpt was retrieved from the target document, so this "
-                       "cannot be assessed: " + explanation)
+    # empty excerpt list is asserting compliance it never saw, and one that answers
+    # `contradicts` off an empty list is asserting a conflict with wording it never
+    # read — the more dangerous of the two, since `contradicts` sorts to the top.
+    if not evidence and status in ("no_change", "contradicts"):
+        was, status, severity = status, "unclear", "medium"
+        explanation = ("no excerpt was retrieved from the knowledge base, so this cannot "
+                       f"be assessed (the judge answered {was}): " + explanation)
     if status == "no_change":
         severity = "low"                             # §5.3: `low` when `no_change`
+    if status == "contradicts":
+        severity = "high"                            # a live conflict is never low-priority
+    if status != "no_change" and not module:
+        module = _fallback_module(picked)
     return {
         "change_unit_id": change.id,
         "change_section_path": change.section_path,
         "change_text": change.content,
+        "module": module or UNNAMED_MODULE,
         "status": status,
         "severity": severity,
         "required_change": required_change,
@@ -186,29 +276,44 @@ def _row(change: SemanticUnit, evidence: list[Hit], status: str, severity: str,
     }
 
 
+def _where(document_ids: list[str]) -> dict | None:
+    """Scope retrieval to the knowledge base — `$in` across its member documents.
+
+    None means "no members", and the caller must NOT fall through to an unscoped query:
+    that would retrieve the changed document's own words back and every row would look
+    settled. `_assess` treats it as zero evidence instead.
+    """
+    if not document_ids:
+        return None
+    if len(document_ids) == 1:
+        return {"document_id": {"$eq": document_ids[0]}}
+    return {"document_id": {"$in": list(document_ids)}}
+
+
 def _assess(change: SemanticUnit, change_vec: list[float], base_title: str,
-            target_title: str, target_document_id: str) -> tuple[dict, dict]:
+            kb_name: str, document_ids: list[str]) -> tuple[dict, dict]:
     """One changed unit -> (row, usage). Never raises: one bad row must not void the report."""
     evidence: list[Hit] = []
     try:
-        evidence = get_store().query(
-            change_vec, top_n=EVIDENCE_TOP_N,
-            where={"document_id": {"$eq": target_document_id}})
+        where = _where(document_ids)
+        if where is not None:
+            evidence = get_store().query(change_vec, top_n=EVIDENCE_TOP_N, where=where)
         text, usage = claude_client.complete(
-            _judge_prompt(change, base_title, target_title, evidence),
-            system=JUDGE_SYSTEM, max_tokens=512, json_mode=True)
-        status, severity, required_change, explanation, cited = _coerce(
+            _judge_prompt(change, base_title, kb_name, evidence),
+            system=JUDGE_SYSTEM, max_tokens=600, json_mode=True)
+        status, severity, module, required_change, explanation, cited = _coerce(
             claude_client.extract_json(text))
-        return _row(change, evidence, status, severity, required_change, explanation, cited), usage
+        return (_row(change, evidence, status, severity, module, required_change,
+                     explanation, cited), usage)
     except Exception as e:      # noqa: BLE001 — degrade this one row, keep the report
         log.warning("[impact] change %s failed: %s: %s", change.id, type(e).__name__, e)
-        return (_row(change, evidence, "unclear", "medium", "",
+        return (_row(change, evidence, "unclear", "medium", "", "",
                      f"assessment failed: {type(e).__name__}: {e}", []),
                 {"prompt_tokens": 0, "completion_tokens": 0, "total": 0})
 
 
 # --------------------------------------------------------------------------- #
-# the report
+# module roll-up — the tabular answer
 # --------------------------------------------------------------------------- #
 
 def _sort_key(row: dict) -> tuple[int, int, str]:
@@ -217,20 +322,112 @@ def _sort_key(row: dict) -> tuple[int, int, str]:
             row.get("change_section_path", ""))
 
 
-def analyze_impact(base_document_id: str, target_document_id: str, max_units: int = 20,
-                    changed_unit_ids: list[str] | None = None) -> dict:
-    """base_document_id   -- doc we READ CHANGED units FROM (the changed policy)
-       target_document_id -- doc we RETRIEVE EVIDENCE FROM and judge (the design KB)
+def build_modules(rows: list[dict]) -> list[dict]:
+    """Roll assessed changes up into one entry per affected knowledge-base module.
+
+    Only actionable rows (`contradicts` / `impacted`) and `unclear` ones make a module:
+    a `no_change` row has, by definition, nothing to put in a "required changes" column,
+    and listing it would pad the table with rows a reviewer must read to discover they
+    are empty. A module's status and severity are the WORST of its rows, so a module
+    with one contradiction never reads as merely impacted.
+
+    Pure function of `rows` — no IO, so it is directly unit-testable.
+    """
+    groups: OrderedDict[str, dict] = OrderedDict()
+    for row in rows:
+        if row["status"] == "no_change":
+            continue
+        name = row.get("module") or UNNAMED_MODULE
+        key = _module_key(name)
+        g = groups.get(key)
+        if g is None:
+            g = groups[key] = {
+                "module": name,
+                "status": row["status"],
+                "severity": row["severity"],
+                "change_count": 0,
+                "contradicts": 0,
+                "impacted": 0,
+                "unclear": 0,
+                "documents": [],
+                "sections": [],
+                "required_changes": [],
+                "change_unit_ids": [],
+            }
+        g["change_count"] += 1
+        g[row["status"]] = g.get(row["status"], 0) + 1
+        if STATUS_ORDER.get(row["status"], 9) < STATUS_ORDER.get(g["status"], 9):
+            g["status"] = row["status"]
+        if SEVERITY_ORDER.get(row["severity"], 9) < SEVERITY_ORDER.get(g["severity"], 9):
+            g["severity"] = row["severity"]
+        g["change_unit_ids"].append(row["change_unit_id"])
+        if row.get("required_change"):
+            _append_unique(g["required_changes"], row["required_change"])
+        else:
+            # An `unclear` row has no required change to state; naming the gap is the
+            # honest cell content, and it is what a reviewer has to action.
+            _append_unique(g["required_changes"],
+                           f"Review manually — § {row['change_section_path']} could not be "
+                           "assessed from the knowledge base's own wording.")
+        for c in row.get("evidence_citations") or []:
+            title = c.get("document_title") or c.get("document_id") or ""
+            if title:
+                _append_unique(g["documents"], title)
+            if c.get("section_path"):
+                _append_unique(g["sections"], c["section_path"])
+
+    out = list(groups.values())
+    out.sort(key=lambda g: (STATUS_ORDER.get(g["status"], 9),
+                            SEVERITY_ORDER.get(g["severity"], 9),
+                            -g["change_count"],
+                            g["module"].casefold()))
+    return out
+
+
+def _append_unique(seq: list[str], value: str) -> None:
+    if value not in seq:
+        seq.append(value)
+
+
+# --------------------------------------------------------------------------- #
+# the report
+# --------------------------------------------------------------------------- #
+
+def analyze_impact(base_document_id: str, target_document_id: str | None = None,
+                    max_units: int = 20, changed_unit_ids: list[str] | None = None,
+                    target_kb: str | None = None) -> dict:
+    """base_document_id -- the new or updated document we READ CHANGED units FROM
+       target_kb        -- the knowledge base (a published knowledge skill domain) we
+                           retrieve evidence from and judge
+       target_document_id -- legacy single-document target; becomes a one-document KB
+
+    Exactly one of `target_kb` / `target_document_id` is required; `target_kb` wins if
+    both are supplied. The base document is always excluded from the KB — a document
+    added to a knowledge base must not be judged against itself.
+
+    Raises kb_service.KnowledgeBaseError when `target_kb` is not published.
     """
     t = Timer()
     max_units = max(1, min(int(max_units or 20), 20))
 
     base_m = manifest_store.read(base_document_id)
-    target_m = manifest_store.read(target_document_id)
-    changes, notes = select_changes(base_m, max_units, changed_unit_ids)
 
-    log.info("[impact] base_document_id=%s (%d changes) target_document_id=%s",
-             base_document_id, len(changes), target_document_id)
+    if target_kb:
+        kb = kb_service.resolve(target_kb, exclude_document_ids=[base_document_id])
+    elif target_document_id:
+        ids = [] if target_document_id == base_document_id else [target_document_id]
+        kb = kb_service.ad_hoc(ids)
+        if not ids:
+            kb["notes"].append("the target document is the changed document itself; a "
+                               "document is never judged against itself")
+    else:
+        raise ValueError("one of target_kb or target_document_id is required")
+
+    changes, notes = select_changes(base_m, max_units, changed_unit_ids)
+    notes = list(kb["notes"]) + notes
+
+    log.info("[impact] base_document_id=%s (%d changes) kb=%s (%d docs)",
+             base_document_id, len(changes), kb["name"], len(kb["document_ids"]))
 
     rows: list[dict] = []
     usages: list[dict] = []
@@ -241,25 +438,38 @@ def analyze_impact(base_document_id: str, target_document_id: str, max_units: in
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             for row, usage in pool.map(
                 lambda pair: _assess(pair[0], pair[1], base_m.title,
-                                     target_m.title, target_document_id),
+                                     kb["name"], kb["document_ids"]),
                 list(zip(changes, vecs)),
             ):
                 rows.append(row)
                 usages.append(usage)
 
     rows.sort(key=_sort_key)
+    modules = build_modules(rows)
     summary = {"total": len(rows),
+               "contradicts": sum(1 for r in rows if r["status"] == "contradicts"),
                "impacted": sum(1 for r in rows if r["status"] == "impacted"),
                "unclear": sum(1 for r in rows if r["status"] == "unclear"),
-               "no_change": sum(1 for r in rows if r["status"] == "no_change")}
+               "no_change": sum(1 for r in rows if r["status"] == "no_change"),
+               "modules": len(modules)}
 
     return {
         "base_document_id": base_document_id,
         "base_title": base_m.title,
-        "target_document_id": target_document_id,
-        "target_title": target_m.title,
+        # Kept so existing callers/fixtures keep rendering; with a real KB target these
+        # describe the KB, not one document.
+        "target_document_id": target_document_id or "",
+        "target_title": kb["name"],
+        "target_kb": {
+            "domain": kb["domain"],
+            "name": kb["name"],
+            "description": kb.get("description", ""),
+            "document_ids": kb["document_ids"],
+            "documents": kb["documents"],
+        },
         "summary": summary,
         "notes": notes,
+        "modules": modules,
         "rows": rows,
         "token_usage": claude_client.merge_usage(*usages) if usages else
                        {"prompt_tokens": 0, "completion_tokens": 0, "total": 0},
