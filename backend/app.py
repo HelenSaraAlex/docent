@@ -5,6 +5,7 @@ Owner: M2. This is the ONLY place routers are mounted.
 Every router mounts inside try/except so a missing or broken module never blocks
 another member's demo path. Check GET /api/health to see what actually mounted.
 """
+import asyncio
 import importlib
 import logging
 from contextlib import asynccontextmanager
@@ -29,15 +30,21 @@ async def lifespan(_app: FastAPI):
     except Exception as e:      # noqa: BLE001
         logging.warning("embedding provider not ready: %s: %s", type(e).__name__, e)
 
-    # Phase 2: the source refresh loop (Confluence). Same tolerance rule — if the
-    # scheduler cannot start, the API still serves every other route.
+    # B's Confluence sync scheduler (12_MEM_B.MD §P2). Tolerant like everything else
+    # here: a missing/broken sources package must never block the rest of the API.
+    scheduler_task = None
     try:
         from backend.services import sync_service
 
-        await sync_service.start_scheduler()
+        scheduler_task = asyncio.create_task(sync_service.start_scheduler())
+        logging.info("source sync scheduler started")
     except Exception as e:      # noqa: BLE001
-        logging.warning("source scheduler not started: %s: %s", type(e).__name__, e)
+        logging.warning("source sync scheduler not started: %s: %s", type(e).__name__, e)
+
     yield
+
+    if scheduler_task is not None:
+        scheduler_task.cancel()
 
 
 app = FastAPI(title="Semantic Knowledge Engine", lifespan=lifespan)

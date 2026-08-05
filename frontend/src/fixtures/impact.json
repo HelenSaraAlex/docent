@@ -1,8 +1,8 @@
 {
-  "base_document_id": "aaa111",
-  "base_title": "Payments Policy v3",
-  "target_document_id": "ccc333",
-  "target_title": "Payments Product Design",
+  "base_document_id": "bbb222",
+  "base_title": "Compliance Checklist",
+  "target_document_id": "aaa111",
+  "target_title": "Payments Policy V3",
   "summary": {
     "total": 4,
     "impacted": 2,
@@ -14,58 +14,91 @@
   ],
   "rows": [
     {
-      "change_unit_id": "c0ffee1234567890",
-      "change_section_path": "2 > 2.4",
-      "change_text": "All cross-border payments above 10,000 EUR must record the beneficiary address.",
+      "change_unit_id": "18e58f841e38da16",
+      "change_section_path": "1",
+      "change_text": "All cross-border payments above 10,000 EUR must record the beneficiary's full postal address in the payment record.",
       "status": "impacted",
       "severity": "high",
-      "required_change": "Add a mandatory beneficiary-address field to the payment capture form and validate it above the threshold.",
-      "explanation": "The design captures beneficiary name and account only.",
+      "required_change": "Make beneficiary postal address a mandatory field on the payment initiation form for cross-border payments above 10,000 EUR.",
+      "explanation": "The design excerpt says beneficiary address is captured only \"where the customer supplies it\" and is \"not a mandatory field\", which no longer satisfies the new threshold rule.",
       "evidence_citations": [
         {
-          "unit_id": "dead0000beef1111",
+          "unit_id": "41669f04d231aaa0",
+          "section_path": "3 > 3.2",
+          "heading": "3.2 Beneficiary data",
+          "snippet": "Beneficiary address is captured where the customer supplies it but is not a mandatory field in the payment initiation form.",
+          "score": 0.88
+        }
+      ]
+    },
+    {
+      "change_unit_id": "b65695db088dae74",
+      "change_section_path": "2",
+      "change_text": "Sanctions screening must be repeated whenever beneficiary details are amended after initial screening.",
+      "status": "impacted",
+      "severity": "high",
+      "required_change": "Add a re-screening step triggered by any beneficiary-detail amendment after the initial sanctions check.",
+      "explanation": "The design excerpt screens \"before release\" and logs amendments to the audit trail, but nothing re-triggers screening after an amendment.",
+      "evidence_citations": [
+        {
+          "unit_id": "d6f326e8ef9719c1",
           "section_path": "4 > 4.1",
-          "heading": "Beneficiary data",
-          "snippet": "Beneficiary name and account number are mandatory…",
-          "score": 0.79
-        }
-      ]
-    },
-    {
-      "change_unit_id": "c0ffee2234567890",
-      "change_section_path": "5 > 5.1",
-      "change_text": "Every repaired instruction must be released by a second operator.",
-      "status": "no_change",
-      "severity": "low",
-      "required_change": "",
-      "explanation": "The design already routes repairs through a second-operator queue.",
-      "evidence_citations": [
+          "heading": "4.1 Sanctions screening",
+          "snippet": "All payment instructions are screened against the applicable sanctions lists before release.",
+          "score": 0.72
+        },
         {
-          "unit_id": "dead0000beef2222",
-          "section_path": "6 > 6.2",
-          "heading": "Release queue",
-          "snippet": "Repaired instructions enter the four-eyes release queue…",
-          "score": 0.83
+          "unit_id": "71e110c5a20744db",
+          "section_path": "5 > 5.2",
+          "heading": "5.2 Audit trail",
+          "snippet": "Every state change on a payment — capture, amendment, screening decision, approval, release, return — is written to an append-only audit log.",
+          "score": 0.64
         }
       ]
     },
     {
-      "change_unit_id": "c0ffee3234567890",
-      "change_section_path": "3 > 3.2",
-      "change_text": "Back-valued instructions may not be released without written approval.",
+      "change_unit_id": "9a2c114d55f0ab33",
+      "change_section_path": "4",
+      "change_text": "Rejected payments must include a machine-readable rejection reason code in the callback payload.",
       "status": "unclear",
       "severity": "medium",
       "required_change": "",
-      "explanation": "No design section addresses back-valued instructions.",
-      "evidence_citations": []
+      "explanation": "No excerpt in the design document describes the callback payload's structure, so whether a reason code is present cannot be determined from this document alone.",
+      "evidence_citations": [
+        {
+          "unit_id": "e417c675ea1eb557",
+          "section_path": "6 > 6.2",
+          "heading": "6.2 Returns and cancellations",
+          "snippet": "Where a payment is rejected by the beneficiary bank, the funds are returned to the originating account without undue delay and the customer is notified through their initiating channel.",
+          "score": 0.41
+        }
+      ]
+    },
+    {
+      "change_unit_id": "c0ab2bfdef02a9e3",
+      "change_section_path": "5",
+      "change_text": "Every state change on a payment must be written to an append-only audit log.",
+      "status": "no_change",
+      "severity": "low",
+      "required_change": "",
+      "explanation": "The design already writes capture, amendment, screening, approval, release and return events to an append-only audit log that cannot be modified or deleted.",
+      "evidence_citations": [
+        {
+          "unit_id": "71e110c5a20744db",
+          "section_path": "5 > 5.2",
+          "heading": "5.2 Audit trail",
+          "snippet": "Every state change on a payment — capture, amendment, screening decision, approval, release, return — is written to an append-only audit log that cannot be modified or deleted.",
+          "score": 0.91
+        }
+      ]
     }
   ],
   "token_usage": {
-    "prompt_tokens": 9120,
-    "completion_tokens": 1450,
-    "total": 10570
+    "prompt_tokens": 2380,
+    "completion_tokens": 410,
+    "total": 2790
   },
   "timing_ms": {
-    "total": 18400
+    "total": 5480.2
   }
 }

@@ -31,7 +31,6 @@ import updateMock from "./fixtures/registry_update.json";
 import deleteSkillMock from "./fixtures/registry_delete.json";
 import impactMock from "./fixtures/impact.json";
 import sourcesMock from "./fixtures/sources.json";
-import sourceMock from "./fixtures/source.json";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000/api";
 export const MOCK = import.meta.env.VITE_MOCK === "1";
@@ -162,21 +161,21 @@ export const api = {
   deleteSkill: (domain) =>
     call(`/registry/skills/${domain}`, { method: "DELETE", mock: deleteSkillMock, mockDelay: 350 }),
 
-  // --- phase 2: impact + sources (Member B) ------------------------------ //
-  // base_document_id   = the KB that CHANGED (the policy)
-  // target_document_id = the KB judged for impact (the design/product KB)
-  impact: (body) => call("/impact", { method: "POST", body, mock: impactMock, mockDelay: 2200 }),
-  sources: () => call("/sources", { mock: sourcesMock, mockDelay: 250 }),
-  source: (id) => call(`/sources/${id}`, { mock: sourceMock, mockDelay: 200 }),
+  // --- impact analysis (B) ------------------------------------------------ //
+  // body: {base_document_id, target_document_id, max_units?}
+  // base   = the CHANGED policy we read change units FROM
+  // target = the design/product KB we retrieve evidence from and judge
+  impact: (body) =>
+    call("/impact", { method: "POST", body, mock: impactMock, mockDelay: 1600 }),
+
+  // --- sources (B) --------------------------------------------------------- //
+  sources: () => call("/sources", { mock: sourcesMock.list, mockDelay: 250 }),
   createSource: (body) =>
-    call("/sources", { method: "POST", body, mock: sourceMock, mockDelay: 600 }),
+    call("/sources", { method: "POST", body, mock: sourcesMock.created, mockDelay: 400 }),
   syncSource: (id) =>
-    call(`/sources/${id}/sync`, { method: "POST", mock: { source_id: id, stage: "queued" } }),
+    call(`/sources/${id}/sync`, { method: "POST", mock: sourcesMock.syncQueued, mockDelay: 300 }),
   patchSource: (id, body) =>
-    call(`/sources/${id}`, { method: "PATCH", body, mock: sourceMock, mockDelay: 300 }),
+    call(`/sources/${id}`, { method: "PATCH", body, mock: sourcesMock.patched, mockDelay: 300 }),
   deleteSource: (id) =>
-    call(`/sources/${id}`, {
-      method: "DELETE",
-      mock: { source_id: id, deleted: true, documents_removed: [] },
-    }),
+    call(`/sources/${id}`, { method: "DELETE", mock: sourcesMock.deleted, mockDelay: 300 }),
 };

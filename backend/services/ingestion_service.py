@@ -168,6 +168,48 @@ def upload(file_bytes: bytes, filename: str) -> dict:
             "checksum": checksum, "already_ingested": already}
 
 
+def upload_text(text: str, filename: str, document_id: str, title: str | None = None) -> dict:
+    """Additive (12_MEM_B.MD §5.3) — owner: B, the one shared-file edit B is allowed.
+
+    Unlike `upload()`, the caller supplies `document_id` directly (see
+    `sources/ids.py` — a content-INDEPENDENT id) instead of it being derived from
+    the checksum. That is what lets an edited Confluence page reuse its document_id
+    across versions instead of minting a new document on every edit.
+
+    Writes `data/uploads/{document_id}.md` plus the same `.meta.json` contract
+    `upload()` writes. `already_ingested=True` when the checksum already on disk
+    for this document_id is unchanged AND it has been ingested before, so
+    `sync_service.sync()` can skip `ingest()` entirely on a no-op refresh.
+    """
+    ext = ".md"
+    checksum = sha256_file(text.encode("utf-8"))
+    settings.uploads_dir.mkdir(parents=True, exist_ok=True)
+
+    prior_meta: dict = {}
+    if _upload_meta_path(document_id).exists():
+        try:
+            prior_meta = read_upload_meta(document_id)
+        except Exception:      # noqa: BLE001 — a corrupt meta file must not block a resync
+            prior_meta = {}
+    unchanged = prior_meta.get("checksum") == checksum
+    already_ingested = unchanged and manifest_store.exists(document_id)
+
+    if not unchanged:
+        _upload_path(document_id, ext).write_text(text, encoding="utf-8")
+    _write_json_atomic(_upload_meta_path(document_id), {
+        "document_id": document_id,
+        "filename": filename,
+        "checksum": checksum,
+        "ext": ext,
+        "title": title or prior_meta.get("title") or title_from_filename(filename),
+        "created_at": prior_meta.get("created_at") or _now(),
+    })
+    log.info("[upload_text] document_id=%s filename=%s already_ingested=%s",
+             document_id, filename, already_ingested)
+    return {"document_id": document_id, "filename": filename,
+            "checksum": checksum, "already_ingested": already_ingested}
+
+
 # --------------------------------------------------------------------------- #
 # ingest
 # --------------------------------------------------------------------------- #
