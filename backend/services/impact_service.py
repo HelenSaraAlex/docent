@@ -8,8 +8,10 @@ DIRECTION (deliberately named to be unambiguous, same discipline as validation):
 
 Unlike `validate`, the question is not "is this compliant" but "what has to
 change": a unit here is `impacted`, `no_change`, or `unclear` — never
-"violation"/"compliant". `unclear` carries the same guarantee validation's does:
-absence of evidence is NEVER treated as impact.
+"violation"/"compliant". `unclear` carries the guarantee contract §5.3 states, which
+is the OPPOSITE of validation's: absence of evidence is not absence of impact, so a
+change with no relevant target excerpt is `unclear` — never `no_change`. Enforced in
+`_row`, not merely requested in the prompt.
 """
 from __future__ import annotations
 
@@ -25,6 +27,8 @@ from llm import claude_client
 from vector_store.base import Hit, get_store
 
 log = logging.getLogger(__name__)
+
+FALLBACK_MAX_UNITS = 8      # cap for the untyped-document fallback in select_changes
 
 CHANGE_TYPES = (ContentType.VALIDATION_RULE, ContentType.EXCEPTION,
                 ContentType.SPECIFICATION, ContentType.DEFINITION)
@@ -70,9 +74,41 @@ def select_changes(manifest: DocumentManifest, max_units: int,
     if changed_unit_ids:
         wanted = set(changed_unit_ids)
         picked = [u for u in units if u.id in wanted]
-        return picked[:max_units], []
+        notes: list[str] = []
+        # §5.3: `notes` carries every degradation as a human-readable string. An
+        # empty or partial match against a supplied delta is a degradation — a
+        # silent all-zero report reads as "no impact" instead of "nothing matched".
+        missing = len(wanted) - len(picked)
+        if not picked:
+            notes.append(
+                f"none of the {len(wanted)} changed unit ids supplied exist in this "
+                "document; nothing was assessed")
+        elif missing > 0:
+            notes.append(f"{missing} of the {len(wanted)} changed unit ids supplied "
+                         "were not found in this document and were skipped")
+        if len(picked) > max_units:
+            notes.append(f"delta of {len(picked)} changed units truncated to the "
+                         f"first {max_units}")
+        return picked[:max_units], notes
     typed = [u for u in units if u.content_type in CHANGE_TYPES]
-    return typed[:max_units], [NO_PRIOR_VERSION_NOTE]
+    notes = [NO_PRIOR_VERSION_NOTE]
+    if not typed and units:
+        # A document whose units are all narrative (Overview/Procedure/Example) would
+        # otherwise produce a zero-row report indistinguishable from "nothing is
+        # impacted". Assess everything and say why — a wide, declared scan beats a
+        # silent empty one. Typical of short wiki pages, which is exactly what a
+        # Confluence source produces.
+        # Capped tighter than max_units on purpose: this path fires on short wiki
+        # pages, where 20 judge calls would be a surprise bill and a slow demo.
+        fallback_cap = min(max_units, FALLBACK_MAX_UNITS)
+        typed = list(units)[:fallback_cap]
+        notes.append(f"no {'/'.join(c.value for c in CHANGE_TYPES)} units in this "
+                     f"document; assessed "
+                     + (f"all {len(typed)} units instead" if len(units) <= fallback_cap
+                        else f"the first {fallback_cap} of {len(units)} units instead"))
+    if len(typed) > max_units:
+        notes.append(f"{len(typed)} candidate units found; assessed the first {max_units}")
+    return typed[:max_units], notes
 
 
 # --------------------------------------------------------------------------- #
@@ -127,6 +163,17 @@ def _row(change: SemanticUnit, evidence: list[Hit], status: str, severity: str,
     picked = [h for i, h in enumerate(evidence, 1) if i in set(cited)] or evidence
     if status == "unclear" and not cited:
         picked = evidence                            # show what we looked at, even inconclusive
+
+    # Contract §5.3, enforced here rather than only asked for in the prompt:
+    # "No relevant target section => `unclear`, never `no_change` — absence of
+    # evidence is not absence of impact." A model that answers `no_change` off an
+    # empty excerpt list is asserting compliance it never saw.
+    if not evidence and status == "no_change":
+        status, severity = "unclear", "medium"
+        explanation = ("no excerpt was retrieved from the target document, so this "
+                       "cannot be assessed: " + explanation)
+    if status == "no_change":
+        severity = "low"                             # §5.3: `low` when `no_change`
     return {
         "change_unit_id": change.id,
         "change_section_path": change.section_path,

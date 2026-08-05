@@ -29,6 +29,7 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
   const [listError, setListError] = useState(null);
   const [expanded, setExpanded] = useState({});
   const [syncing, setSyncing] = useState({});      // source_id -> bool, drives polling
+  const [notice, setNotice] = useState(null);
   const pollTimers = useRef({});
 
   const [kind, setKind] = useState("confluence");
@@ -39,7 +40,8 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ keepNotice = true } = {}) => {
+    if (!keepNotice) setNotice(null);
     setLoading(true);
     try {
       const list = await api.sources();
@@ -59,20 +61,29 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
 
   // Reuse IngestStepper's polling idiom: while a source reads status:"syncing",
   // keep polling the list until it settles.
-  const pollUntilSettled = useCallback((sourceId) => {
+  const pollUntilSettled = useCallback((sourceId, since) => {
+    // Two ways a sync is done, and we need both: `status` left "syncing", OR
+    // `last_synced_at` moved past what it was when the button was clicked. The second
+    // is what makes a fast sync (the fixture provider finishes in ~40ms, before the
+    // first poll even lands) show its counters immediately instead of sitting behind a
+    // spinner for several ticks. `ticks` is only a backstop for a record that vanishes.
+    let ticks = 0;
     const tick = async () => {
+      ticks += 1;
       const list = await api.sources().catch(() => null);
       if (!list) return;
       setSources(list);
       const rec = list.find((s) => s.source_id === sourceId);
-      if (rec && rec.status === "syncing") {
-        pollTimers.current[sourceId] = setTimeout(tick, 1200);
-      } else {
+      const finished = rec && rec.status !== "syncing"
+        && (rec.last_synced_at !== since || ticks >= 3);
+      if (!rec || finished) {
         setSyncing((cur) => ({ ...cur, [sourceId]: false }));
         onSourceSynced?.();
+      } else {
+        pollTimers.current[sourceId] = setTimeout(tick, 800);
       }
     };
-    pollTimers.current[sourceId] = setTimeout(tick, 900);
+    pollTimers.current[sourceId] = setTimeout(tick, 400);
   }, [onSourceSynced]);
 
   const createSource = async (e) => {
@@ -81,6 +92,7 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
     setCreating(true);
     setCreateError(null);
     try {
+      setNotice(null);
       const created = await api.createSource({
         kind, space: space.trim(), label: label.trim() || undefined,
         domain: domain.trim() || undefined, refresh_seconds: Number(refreshSeconds) || 0,
@@ -88,7 +100,7 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
       setSpace(""); setLabel(""); setDomain("");
       await refresh();
       setSyncing((cur) => ({ ...cur, [created.source_id]: true }));
-      pollUntilSettled(created.source_id);
+      pollUntilSettled(created.source_id, created.last_synced_at ?? null);
     } catch (e) {
       setCreateError(e.message);
     } finally {
@@ -107,10 +119,12 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
   };
 
   const runSync = async (sourceId) => {
+    const since = sources.find((s) => s.source_id === sourceId)?.last_synced_at ?? null;
     setSyncing((cur) => ({ ...cur, [sourceId]: true }));
+    setNotice(null);
     try {
       await api.syncSource(sourceId);
-      pollUntilSettled(sourceId);
+      pollUntilSettled(sourceId, since);
     } catch (e) {
       setSyncing((cur) => ({ ...cur, [sourceId]: false }));
       setListError(e.message);
@@ -137,8 +151,16 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
 
   const remove = async (source) => {
     try {
-      await api.deleteSource(source.source_id);
+      const res = await api.deleteSource(source.source_id);
       await refresh();
+      // Its documents are gone from disk and from the vector store, so every other
+      // tab's picker must drop them — otherwise Impact/Validate/Query keep offering
+      // ids that now 404.
+      onSourceSynced?.();
+      if ((res?.documents_removed ?? []).length) {
+        setNotice(`Deleted ${source.label ?? source.source_id} and `
+                  + `${res.documents_removed.length} document(s).`);
+      }
     } catch (e) {
       setListError(e.message);
     }
@@ -201,6 +223,31 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
         </form>
 
         {createError && <div className="notice error" style={{ marginTop: 12 }}>{createError}</div>}
+
+        {/* §4.6: "GitHub is presentation-only and says so." A disabled card that is
+            always visible — not an option hidden inside the dropdown — so the roadmap
+            line is on screen without anyone clicking. The button below it is disabled;
+            selecting GitHub in the dropdown above still surfaces the real 501 detail
+            verbatim rather than a fake success. */}
+        <div className="evidence" style={{ marginTop: 16, opacity: 0.6 }}>
+          <div className="spread" style={{ alignItems: "center" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
+                GitHub repository{" "}
+                <span className="pill medium" style={{ marginLeft: 6 }}>planned</span>
+              </div>
+              <div className="faint small" style={{ marginTop: 4 }}>
+                Same source contract, a different provider: list files, skip by commit sha,
+                re-ingest only what moved. Not implemented in this build — the endpoint
+                returns 501 rather than pretending.
+              </div>
+            </div>
+            <button type="button" className="ghost" disabled
+                    title="GitHub source is not implemented in this build">
+              Add GitHub source
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="card">
@@ -210,6 +257,7 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
         </div>
 
         {loading && !sources.length && <Skeleton lines={3} />}
+        {notice && <Notice kind="info">{notice}</Notice>}
         {listError && <Notice kind="error">{listError}</Notice>}
         {!loading && !sources.length && !listError && (
           <Notice kind="info">No sources yet — add a Confluence space above.</Notice>
@@ -276,7 +324,24 @@ export default function SourcesTab({ onRunImpact, onSourceSynced }) {
                       <div className="k">units upserted</div></div>
                     <div className="counter"><div className="n">{fmtInt(r.units_deleted)}</div>
                       <div className="k">units deleted</div></div>
+                    {r.pages_deleted > 0 && (
+                      <div className="counter"><div className="n">{fmtInt(r.pages_deleted)}</div>
+                        <div className="k">pages removed</div></div>
+                    )}
+                    {r.pages_failed > 0 && (
+                      <div className="counter violation"><div className="n">{fmtInt(r.pages_failed)}</div>
+                        <div className="k">failed</div></div>
+                    )}
                   </div>
+
+                  {/* A page that failed to ingest must not read as "nothing changed".
+                      sync() reports pages_failed + the first error verbatim. */}
+                  {r.pages_failed > 0 && (
+                    <div className="notice amber" style={{ marginBottom: 12 }}>
+                      {fmtInt(r.pages_failed)} of {fmtInt(r.pages_seen)} page(s) failed to
+                      ingest and were not indexed{r.error ? `: ${r.error}` : "."}
+                    </div>
+                  )}
 
                   {(r.changed_pages ?? []).length > 0 && (
                     <button className="ghost small" style={{ marginBottom: 8 }}

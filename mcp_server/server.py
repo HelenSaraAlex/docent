@@ -90,17 +90,10 @@ def registry() -> dict[str, dict]:
     merged.update(_dynamic())
     return merged
 
-# B's tools (12_MEM_B.MD §5.5): analyze_impact, list_sources, sync_source. Same import
-# guard pattern as M1's block above — B's package being late or broken must not take
-# the other five tools down with it.
-try:
-    from mcp_server.tools import analysis as _analysis_tools
-    from mcp_server.tools import sources as _sources_tools
-
-    TOOLS.update(_analysis_tools.TOOLS)
-    TOOLS.update(_sources_tools.TOOLS)
-except Exception as e:      # noqa: BLE001
-    log.warning("impact/sources tools not registered: %s: %s", type(e).__name__, e)
+# B's tools (12_MEM_B.MD §5.5) — analyze_impact, list_sources, sync_source — are loaded
+# by the TOOL_MODULES loop above like everyone else's, under the same tolerant-import
+# guard. A second explicit import block used to live here from a merge; it re-registered
+# the same two modules while bypassing the first-definition-wins check, so it was removed.
 
 
 @server.list_tools()

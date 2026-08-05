@@ -104,8 +104,12 @@ TOOLS: dict[str, dict] = {
 def _describe(meta: dict) -> str:
     kind = str(meta.get("type") or "knowledge")
     bits = [f"[{kind}]", str(meta.get("description") or f"The {meta.get('domain')} domain.")]
-    if meta.get("concept_count"):
-        bits.append(f"({meta['concept_count']} compiled concepts)")
+    # The suffix is unconditional: a capability skill silently dropping it made the
+    # tool list inconsistent, and "a procedure, not a corpus" is exactly what the model
+    # needs to know before it decides whether to ask this tool a question.
+    count = int(meta.get("concept_count") or 0)
+    bits.append(f"({count} compiled concepts)" if count
+                else "(a procedure — no compiled concepts; ask it for the workflow)")
     if meta.get("stale"):
         bits.append("(WARNING: source document has changed since this skill was compiled)")
     return " ".join(bits)

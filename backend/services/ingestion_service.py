@@ -194,7 +194,10 @@ def upload_text(text: str, filename: str, document_id: str, title: str | None = 
     unchanged = prior_meta.get("checksum") == checksum
     already_ingested = unchanged and manifest_store.exists(document_id)
 
-    if not unchanged:
+    # `or not …exists()` matters: if the .md was cleaned up while its .meta.json
+    # survived, "unchanged" would skip the write and the next ingest() would fail
+    # with "uploaded file missing" on a page that looks perfectly healthy.
+    if not unchanged or not _upload_path(document_id, ext).exists():
         _upload_path(document_id, ext).write_text(text, encoding="utf-8")
     _write_json_atomic(_upload_meta_path(document_id), {
         "document_id": document_id,

@@ -59,18 +59,32 @@ def publish(document_id: str, domain: str, skill_md: str, metadata: dict) -> dic
 
     client = {k: v for k, v in (metadata or {}).items() if k in CLIENT_FIELDS}
     now = _utcnow()
+    # Republishing must not silently reset what the client did not send. `created_at`
+    # is first-write forever (contract §5.1) and `audience` is the field the whole
+    # role-scoping story rests on (§6) — a regenerate-after-the-source-changed would
+    # otherwise un-scope the skill back to ["all"] and quietly break demo beat 4.
+    prev = _existing(domain_slug) or {}
+    # Presence, not truthiness: a key the client SENT wins even when it is empty (that
+    # is how you clear tags), a key the client OMITTED falls back to what is already
+    # published (that is how a regenerate keeps its audience). `or` on its own would
+    # make "" and [] indistinguishable from "not sent" and silently resurrect old values.
+    def carried(key: str, fallback):
+        return client[key] if key in client and client[key] is not None else fallback
+
+    audience = carried("audience", prev.get("audience"))
     meta = {
-        "name": client.get("name") or domain_slug,
-        "description": client.get("description") or f"Domain knowledge for {domain_slug}.",
-        "tags": _tags(client.get("tags")),
-        "audience": normalise_audience(client.get("audience")),
+        "name": carried("name", prev.get("name")) or domain_slug,
+        "description": (carried("description", prev.get("description"))
+                        or f"Domain knowledge for {domain_slug}."),
+        "tags": _tags(carried("tags", prev.get("tags"))),
+        "audience": normalise_audience(audience),
         "concept_count": int(client.get("concept_count") or 0),
         # --- always overwritten, never taken from the client (contract §8.4) ---
         "type": "knowledge",
         "domain": domain_slug,
         "source_document": document_id,
         "source_checksum": manifest.checksum,
-        "created_at": now,
+        "created_at": prev.get("created_at") or now,
         "updated_at": now,
         "version": 1,                       # store bumps this if the folder already exists
     }

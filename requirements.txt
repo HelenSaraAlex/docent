@@ -9,6 +9,6 @@ chromadb
 sentence-transformers
 anthropic
 jinja2
-mcp
+mcp<2.0.0
 tiktoken
 requests

@@ -105,7 +105,25 @@ npm run dev:live     # live mode  — talks to http://localhost:8000/api (VITE_M
 
 # mcp server (stdio — prints nothing to stdout by design)
 python -m mcp_server.server
+
+# phase-2 gate: sources + incremental refresh + impact + CRUD + role scoping
+python scripts/smoke_p2.py               # real models and real Claude
+python scripts/smoke_p2.py --offline     # deterministic embedder + canned judge, no network
 ```
+
+### Phase-2 environment (sources, impact, roles)
+
+Every one of these is read from `os.environ` **or** from `.env` — `sources/env.py` exists
+because pydantic-settings loads `.env` into `Settings` and never into `os.environ`, so a
+var placed in `.env` used to be a silent no-op for the source layer.
+
+| Var | Default | What it does |
+|---|---|---|
+| `SKE_SOURCE_PROVIDER` | *(unset)* | `fixture` replays a recorded two-version Confluence space. The refresh is still genuinely incremental; only the network and auth go away. Unset = live connector. |
+| `SKE_FIXTURE_GEN` | *(unset)* | Escape hatch that forces the fixture snapshot: `0` before the page edit, `1` after. Leave it unset — the snapshot is then derived from whether the source has completed a clean sync, so a restart cannot rewind the demo. Note that forcing `0` rewinds the page *content*, so the sync you run while it is set reports `v5 → v4`; to re-arm a rehearsal, delete and re-add the source instead. |
+| `CONFLUENCE_BASE_URL` / `CONFLUENCE_EMAIL` / `CONFLUENCE_API_TOKEN` | *(unset)* | The live Confluence Cloud connector. You type the space **key** (`PAY`) in the UI; the provider resolves it to the numeric `space-id` itself. Missing or wrong credentials leave the source at `status:"error"` with the message verbatim — it never silently falls back to fixtures. |
+| `SKE_ROLE` | `all` | Filters the MCP skill tools by `audience`. Set per Claude Desktop profile. |
+| `SKE_ALLOW_WRITE` | `0` | Gates `publish_capability_skill` / `update_skill` / `delete_skill`. |
 
 `GET /api/health` reports which routers mounted. Read the **`mounted`** array (and
 `failed`, which maps a router name to its import error) — on current FastAPI the
@@ -163,6 +181,7 @@ python scripts/smoke_store.py            # real embeddings -> Chroma, then a rea
 python scripts/smoke_m1.py               # parser + skill generation
 python scripts/smoke_m3.py --live        # real Claude calls end to end
 python scripts/smoke_m3.py --dump-mcp    # save data/fixtures/mcp/*.json as demo insurance
+python scripts/smoke_p2.py               # phase 2: sources, refresh delta, impact, CRUD, roles
 
 # 5 · only now start the API (see the Chroma warning below)
 uvicorn backend.app:app --reload --port 8000
@@ -378,8 +397,16 @@ that doesn't:
 - **No auth, no multi-tenancy, no rate limiting.** CORS is fully open.
 - Skill generation and validation both cost real Claude tokens; `max_rules` is capped
   at 20 and skills are capped at ~12 map calls to keep latency demo-shaped.
-- Change-impact analysis across two knowledge bases is seeded as a *capability skill*
-  in the registry, not implemented as a service.
+- **Change-impact analysis is now a real service** (`POST /api/impact`, `analyze_impact`);
+  the `change-impact-analysis` capability skill documents the workflow and points at the
+  tool. Like validation it is advisory: a change unit with no retrieved evidence is
+  `unclear`, never `no_change`.
+- **GitHub sources are presentation-only.** `POST /api/sources` with `kind:"github"`
+  returns 501; the card is visibly disabled and marked *planned*.
+- **Role segregation is scoping, not security.** `audience` filters the REST list, the MCP
+  tool surface and the UI, and the two Claude Desktop profiles differ by env var only —
+  anyone who can edit the config can change `SKE_ROLE`. The field is deliberately the
+  shape a real ACL would take, so the upgrade path is auth at the edge, not a migration.
 - No unit tests — `data/fixtures/api/*.json` and mock mode are the contract check.
 
 ## Repo map
