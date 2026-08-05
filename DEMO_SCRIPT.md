@@ -11,8 +11,12 @@ validation / MCP, M1 the skill story.
 Do not read this list at 16:55. Run it after the second rehearsal, tick every box,
 then hands off keyboards at 16:50.
 
-- [ ] Backend up: `uvicorn backend.app:app --port 8000` — `GET /api/health` lists all
-      **five** routers and `failed` is `{}`
+- [ ] Backend up: `uvicorn backend.app:app --port 8000` — `GET /api/health` shows all
+      **five** names in `mounted` and `failed` is `{}` (read `mounted`, not `routers`:
+      the `routers` array doesn't include mounted-router paths on current FastAPI)
+- [ ] If anyone ran `scripts/make_fixtures.py` or `scripts/smoke_store.py` *after* the
+      backend started, **restart uvicorn** — a running Chroma client does not see index
+      writes made by another process, and queries come back "Not found"
 - [ ] Frontend up in **live** mode: `npm run dev:live` (top amber mock banner is
       **absent** — if you can see it, you are in mock mode)
 - [ ] Second browser tab already running `npm run dev` (mock mode) as the fallback —

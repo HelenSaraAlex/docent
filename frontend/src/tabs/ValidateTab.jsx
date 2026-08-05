@@ -15,6 +15,16 @@ import {
  * A Relationship {type:"validates", target_document_id:X} on document B means
  * rules = B, checked = X — that is what the preselect below encodes.
  */
+// Contract cap: validation_service clamps to 20 and the route rejects more than
+// that outright, so the input must not offer a value that can only 422.
+const MAX_RULES_CAP = 20;
+
+function clampRules(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "";
+  return String(Math.max(1, Math.min(MAX_RULES_CAP, Math.trunc(n))));
+}
+
 export default function ValidateTab({ documents, docsLoading }) {
   const [rulesId, setRulesId] = useState(null);
   const [checkedId, setCheckedId] = useState(null);
@@ -54,7 +64,7 @@ export default function ValidateTab({ documents, docsLoading }) {
       setReport(await api.validate({
         rules_document_id: rulesId,
         checked_document_id: checkedId,
-        max_rules: Number(maxRules) || 20,
+        max_rules: Number(clampRules(maxRules)) || MAX_RULES_CAP,
       }));
     } catch (e) {
       setError(e.message);
@@ -99,9 +109,11 @@ export default function ValidateTab({ documents, docsLoading }) {
               </>
             )}
           <div className="col" style={{ flex: "0 0 120px" }}>
+            {/* Hard cap 20: backend validates max_rules with Field(le=20) and a 31
+                would come back as a FastAPI 422, not a §8.3 report. */}
             <label className="field" htmlFor="v-max">max rules</label>
-            <input id="v-max" type="number" min={1} max={60} value={maxRules}
-                   onChange={(e) => setMaxRules(e.target.value)} />
+            <input id="v-max" type="number" min={1} max={MAX_RULES_CAP} value={maxRules}
+                   onChange={(e) => setMaxRules(clampRules(e.target.value))} />
           </div>
           <button onClick={run} disabled={running || !rulesId || !checkedId || samePair}>
             {running ? "Assessing…" : "Validate"}
@@ -240,8 +252,9 @@ export default function ValidateTab({ documents, docsLoading }) {
                             <div className="evidence" key={c.unit_id + i}>
                               <div className="spread" style={{ alignItems: "flex-start" }}>
                                 <div style={{ minWidth: 0 }}>
-                                  <div className="crumb">§ {c.section_path}</div>
-                                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                                  <div className="crumb clamp-2">§ {c.section_path}</div>
+                                  <div className="clamp-2" title={c.heading}
+                                       style={{ fontWeight: 600, fontSize: 13.5 }}>
                                     {c.heading}
                                   </div>
                                 </div>

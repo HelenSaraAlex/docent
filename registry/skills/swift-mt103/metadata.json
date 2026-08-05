@@ -1,0 +1,12 @@
+{
+  "name": "async-mq-worker-task-breakdown",
+  "description": "Knowledge compiled from \"Async Mq Worker.Task Breakdown\".",
+  "tags": [],
+  "concept_count": 31,
+  "type": "knowledge",
+  "domain": "swift-mt103",
+  "source_document": "f13f26b4341b",
+  "source_checksum": "f13f26b4341b08b89ec516e7f99650c1b83bb766cc998492646ca38460ed0b6f",
+  "created_at": "2026-08-04T12:22:45Z",
+  "version": 2
+}

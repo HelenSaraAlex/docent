@@ -154,6 +154,17 @@ export default function SkillTab({
         </section>
       )}
 
+      {/* skill_service.generate returns stats.notes for degraded conditions — e.g.
+          "skill assembled deterministically (no LLM reduce)" when the reduce call
+          failed and the fallback assembled the skill from the digests. Same
+          convention as §8.3's notes, so it gets the same amber banner. Silently
+          dropping it would let a degraded skill look like a clean one on stage. */}
+      {gen?.stats?.notes?.length > 0 && !generating && (
+        <div className="notice amber" style={{ marginTop: 18 }}>
+          {gen.stats.notes.map((n, i) => <div key={i}>{n}</div>)}
+        </div>
+      )}
+
       {gen && !generating && (
         <section className="card">
           <div className="spread" style={{ marginBottom: 12 }}>

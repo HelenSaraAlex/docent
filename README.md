@@ -74,6 +74,9 @@ registry/skills/    <domain>/SKILL.md + metadata.json
 
 ## Setup
 
+On Windows/PowerShell, read **[Going live](#going-live--real-huggingface-models--real-anthropic-key)**
+below first — the script-execution policy blocks both `Activate.ps1` and `npm.ps1`.
+
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -104,9 +107,113 @@ npm run dev:live     # live mode  — talks to http://localhost:8000/api (VITE_M
 python -m mcp_server.server
 ```
 
-`GET /api/health` lists every router that mounted plus any that failed to import.
-Routers mount tolerantly, so a broken module never blocks another demo path — if a
-router is missing from that list, find its owner.
+`GET /api/health` reports which routers mounted. Read the **`mounted`** array (and
+`failed`, which maps a router name to its import error) — on current FastAPI the
+`routers` array only lists top-level paths, not the included routers', so `mounted` is
+the authoritative check. Routers mount tolerantly, so a broken module never blocks
+another demo path; if a name is missing from `mounted`, find its owner.
+
+```bash
+curl -s localhost:8000/api/health
+# {"ok":true,"routers":[...],"mounted":["documents","query","validation","skills","registry"],"failed":{}}
+```
+
+### Going live — real HuggingFace models + real Anthropic key
+
+**No code changes are needed.** The only file you edit is `.env`, and the only value that
+must change from `.env.example` is `ANTHROPIC_API_KEY`. Every default in
+`backend/config.py` is already the live setting: `ENRICH_ENABLED=true`,
+`RERANK_ENABLED=true`, `EMBEDDING_PROVIDER=sentence_transformers`, and the two model IDs
+(`claude-haiku-4-5-20251001`, `claude-sonnet-5`) are current, valid Anthropic API IDs.
+The embedding and reranker models come from HuggingFace, are public, and need **no HF
+token** — just outbound access to `huggingface.co` on first run.
+
+#### PowerShell: fix the execution policy first
+
+The same policy that blocks `npm.ps1` also blocks `.venv\Scripts\Activate.ps1`. Either
+allow signed scripts once for your user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+…or skip activation entirely and call the venv's interpreter directly
+(`.venv\Scripts\python.exe -m …`, `npm.cmd …`). Note that in PowerShell `curl` is an
+alias for `Invoke-WebRequest` — use **`curl.exe`** for the commands below.
+
+#### Order matters
+
+```powershell
+# 1 · deps (torch from PyPI on Windows is the CPU build, ~200MB)
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# 2 · config
+copy .env.example .env
+#    edit .env -> ANTHROPIC_API_KEY=sk-ant-...
+python -c "from backend.config import settings; print('key set:', bool(settings.anthropic_api_key), '| answer:', settings.answer_model, '| enrich:', settings.enrich_model)"
+
+# 3 · warm every download BEFORE demo day (~90MB each + the tiktoken encoding)
+python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('all-MiniLM-L6-v2'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); print('models cached')"
+python -c "import tiktoken; tiktoken.get_encoding('cl100k_base'); print('tiktoken cached')"
+
+# 4 · seed + prove the pipeline, with the backend NOT yet running
+python scripts/make_fixtures.py          # installs fixsample001 / aaa111 / bbb222
+python scripts/smoke_store.py            # real embeddings -> Chroma, then a real query
+python scripts/smoke_m1.py               # parser + skill generation
+python scripts/smoke_m3.py --live        # real Claude calls end to end
+python scripts/smoke_m3.py --dump-mcp    # save data/fixtures/mcp/*.json as demo insurance
+
+# 5 · only now start the API (see the Chroma warning below)
+uvicorn backend.app:app --reload --port 8000
+curl.exe -s localhost:8000/api/health
+
+# 6 · frontend, in a second terminal
+cd frontend
+npm.cmd install
+npm.cmd run dev:live                     # http://localhost:5173
+```
+
+> **Start the backend last.** A running Chroma client does not see index writes made by
+> another process, so if you run `make_fixtures.py` or `smoke_store.py` *after* uvicorn is
+> up, every query returns "Not found in the provided document." and it looks like a
+> retrieval bug. Restart uvicorn after any script that writes to the index.
+
+#### Behind a corporate proxy
+
+If `huggingface.co` is blocked, the first ingest fails with a `ProxyError` from `httpx`.
+Either set the proxy for the session:
+
+```powershell
+$env:HTTPS_PROXY = "http://proxy.host:port"; $env:HTTP_PROXY = $env:HTTPS_PROXY
+```
+
+…or download the two models on a machine that can reach HuggingFace, copy the folders
+over, and point `.env` at the local paths — `SentenceTransformer`/`CrossEncoder` accept a
+directory as happily as a hub id:
+
+```
+EMBEDDING_MODEL=C:/models/all-MiniLM-L6-v2
+RERANKER_MODEL=C:/models/ms-marco-MiniLM-L-6-v2
+```
+
+Set `HF_HUB_OFFLINE=1` to force the cache and fail loudly rather than hanging on a
+blocked request.
+
+#### If the Anthropic key is missing or dies
+
+Nothing hard-fails to a stack trace, but the degradation is visible, so know what you're
+looking at:
+
+| Symptom | Cause | Fallback |
+|---|---|---|
+| Units all typed `Overview`, empty summaries | enrichment couldn't call Claude | set `ENRICH_ENABLED=false` for the regex classifier — faster, and tested |
+| `POST /query` 500s with `LLMError` | no key | retrieval still works; only answer synthesis needs Claude |
+| Amber banner over the SKILL.md preview | the LLM reduce failed; the skill was assembled deterministically from the digests | real but lower-quality skill — fix the key |
+| Amber "degraded ranking" chip | cross-encoder off or failed to load | cosine ordering; set `RERANK_ENABLED=true` and check the model cache |
+
+`GET /api/health` never depends on Claude, so it stays green either way — check the
+`mounted` array, not the answer quality, when diagnosing a boot problem.
 
 ### Seed data without a real PDF
 
